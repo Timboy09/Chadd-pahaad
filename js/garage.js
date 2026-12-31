@@ -1,5 +1,5 @@
 // The workshop: a 3-D grid you snap parts onto with a finger, mouse or keyboard.
-import { T, gfx, snapshot, Kit, mountKit, canvasTex, paintMat, dispose } from './gfx.js';
+import { T, gfx, GRADE, snapshot, Kit, mountKit, canvasTex, paintMat, dispose } from './gfx.js';
 import { CarView, partMesh } from './carview.js';
 import { PARTS, CS, GRID_W, GRID_H, isWheel, placeError } from './parts.js';
 import { analyse } from './physics.js';
@@ -7,7 +7,7 @@ import { analyse } from './physics.js';
 export class Garage {
   constructor(app) {
     this.app = app; this.parts = []; this.hist = []; this.held = null; this.tool = null; this.sel = -1; this.mode = 'build'; this.yaw = 0; this.t = 0; this.floor = -0.6; this.pop = 0;
-    const s = this.scene = new T.Scene(); s.background = new T.Color(0x0a4f5a); s.fog = null; const hemi = new T.HemisphereLight(0xfff2dc, 0x3c5560, 0.85), key = new T.DirectionalLight(0xffe6bf, 2.6); key.position.set(-1, 7, 8); key.target.position.set(2.7, 0.8, 0); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = -6; c.right = 6; c.top = 5; c.bottom = -5; c.far = 24; key.shadow.normalBias = 0.03; key.shadow.bias = -0.0005; s.add(hemi, key, key.target);
+    const s = this.scene = new T.Scene(); s.backgroundNode = T.TSL.vec3(0.004, 0.06, 0.08); s.fog = null; const hemi = new T.HemisphereLight(0xfff2dc, 0x3c5560, 0.85), key = new T.DirectionalLight(0xffe6bf, 2.6); key.position.set(-1, 7, 8); key.target.position.set(2.7, 0.8, 0); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); const c = key.shadow.camera; c.left = -6; c.right = 6; c.top = 5; c.bottom = -5; c.far = 24; key.shadow.normalBias = 0.03; key.shadow.bias = -0.0005; s.add(hemi, key, key.target);
     this.room = new T.Group(); s.add(this.room); const k = new Kit(); // back wall: painted shutter, shelves, tyres
     for (let i = 0; i < 40; i++) k.box('gloss', i % 2 ? 0x0f8391 : 0x0c7280, -9, 14, 0.02 + i * 0.16, 0.18 + i * 0.16, -3.3, -3.18 + (i % 2) * 0.05, 0); k.box('matte', 0xa06a45, -12, 18, -0.12, 0, -4, 14, 0); k.box('gloss', 0xd6232a, -9, 14, 0.0, 0.34, -3.18, -3.05, 0.02); k.box('gloss', 0xffc21a, -9, 14, 0.34, 0.4, -3.18, -3.03, 0.01);
     for (const x of [-3.4, 8.6]) { for (let i = 0; i < 4; i++) k.add('matte', new T.TorusGeometry(0.42, 0.17, 10, 22), 0x1c1d20, x + (i % 2) * 0.06, 0.17 + i * 0.33, -2.2, Math.PI / 2); k.cylX('gloss', [0xd6232a, 0xffc21a][x > 0 ? 1 : 0], x + 1.2, 0.42, -2.4, 0.38, 0.02, 20); k.add('gloss', new T.CylinderGeometry(0.36, 0.36, 0.95, 20), x > 0 ? 0xffc21a : 0xd6232a, x + 1.15, 0.48, -2.4); k.add('metal', new T.TorusGeometry(0.365, 0.02, 6, 24), 0xb9c0c6, x + 1.15, 0.65, -2.4, Math.PI / 2); }
@@ -64,6 +64,6 @@ export class Garage {
 export async function makeThumbs(env) {
   const ids = Object.keys(PARTS), N = 6, R = Math.ceil(ids.length / N), S = 128, out = {}, s = new T.Scene(); s.environment = env; s.environmentIntensity = 0.7; s.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.7)); const l = new T.DirectionalLight(0xfff2dd, 3); l.position.set(-2, 4, 6); s.add(l); const paint = paintMat(0xd6232a);
   ids.forEach((id, i) => { const d = PARTS[id], g = new T.Group(), m = partMesh(id, paint), w = isWheel(id); if (w) m.position.set(0, 0, 0); else m.position.set(-d.w * 0.25, -d.h * 0.25 - (id === 'balloon' ? 0.55 : 0), 0); g.add(m); const sz = w ? d.r * 2.5 : id === 'balloon' ? 2.3 : id === 'wing' ? 2.6 : Math.max(d.w, d.h) * 0.5 + 0.42; g.scale.setScalar(0.92 / sz); g.rotation.set(0.32, -0.62, 0); g.position.set(i % N + 0.5, -(i / N | 0) - 0.5, 0); s.add(g); });
-  const cam = new T.OrthographicCamera(0, N, 0, -R, -10, 10), r = gfx.renderer; r.setClearColor(0, 0); const sheet = await snapshot(N * S, R * S, () => r.render(s, cam));
+  const cam = new T.OrthographicCamera(0, N, 0, -R, -10, 10), r = gfx.renderer; r.setClearColor(0, 0); GRADE.vig.value = 0; const sheet = await snapshot(N * S, R * S, () => r.render(s, cam), gfx.finish); GRADE.vig.value = 0.3;
   ids.forEach((id, i) => { const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').drawImage(sheet, (i % N) * S, (i / N | 0) * S, S, S, 0, 0, S, S); out[id] = c.toDataURL('image/png'); }); dispose(s); return out;
 }

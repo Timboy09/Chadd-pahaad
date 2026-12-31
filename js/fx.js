@@ -1,14 +1,14 @@
 // Particles, weather and part debris.
-import { T, gfx } from './gfx.js';
+import { T, gfx, noiseTex } from './gfx.js';
 import { partMesh } from './carview.js';
-const { attribute, uv, vec3, vec4, float, smoothstep, positionGeometry, cameraProjectionMatrix, cameraViewMatrix, time, uniform, mod, varying } = T.TSL;
+const { attribute, uv, vec3, vec4, float, smoothstep, positionGeometry, cameraProjectionMatrix, cameraViewMatrix, time, uniform, mod, varying, texture, mix, sin } = T.TSL;
 
 export class Particles {
   constructor(scene, n = 420) {
     this.n = n; this.k = 0; this.p = Array.from({ length: n }, () => ({ life: 0 })); const g = this.g = new T.InstancedBufferGeometry(); const q = new T.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
     this.A = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); this.B = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('pA', this.A); g.setAttribute('pB', this.B); g.instanceCount = n;
     const a = attribute('pA', 'vec4'), b = varying(attribute('pB', 'vec4')); const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(a.xyz, 1)).add(vec4(positionGeometry.xy.mul(a.w), 0, 0)));
-    const d = uv().sub(0.5).length().mul(2); m.colorNode = b.xyz; m.opacityNode = smoothstep(0.35, 1, d).oneMinus().mul(b.w); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 5; scene.add(this.m); this.c = new T.Color();
+    const d = uv().sub(0.5).length().mul(2); m.colorNode = b.xyz; const puff = varying(attribute('pA', 'vec4').w); m.opacityNode = smoothstep(0.1, 1, d.add(texture(noiseTex, uv().mul(0.3).add(puff.mul(0.13))).g.sub(0.5).mul(smoothstep(0.15, 0.4, puff)).mul(1.5))).oneMinus().mul(b.w); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 5; scene.add(this.m); this.c = new T.Color();
   }
   emit(x, y, z, o) { const p = this.p[this.k = (this.k + 1) % this.n]; p.x = x; p.y = y; p.z = z; p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0; p.s = o.s || 0.3; p.gr = o.grow ?? 1; p.life = p.max = o.life || 0.8; p.g = o.g || 0; p.dr = o.drag ?? 1.5; p.a = o.a ?? 0.5; this.c.set(o.c ?? 0xffffff); const h = o.hot || 1; p.r = this.c.r * h; p.gg = this.c.g * h; p.b = this.c.b * h; }
   burst(n, x, y, z, sp, f) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, b = Math.random() * 2 - 1, v = sp * (0.3 + Math.random() * 0.7), q = Math.sqrt(1 - b * b); this.emit(x, y, z, { vx: Math.cos(a) * q * v, vy: Math.sin(a) * q * v + (f.up || 0), vz: b * v * 0.7, ...f, c: Array.isArray(f.c) ? f.c[i % f.c.length] : f.c }); } }
@@ -20,8 +20,14 @@ export class Particles {
 export class Weather {
   constructor(scene) { this.scene = scene; this.m = null; }
   set(kind) {
+    if (this.kind === kind + gfx.quality) return; this.kind = kind + gfx.quality; if (kind === 'petal' || kind === 'sand') return this.motes(kind === 'sand');
     if (this.m) { this.m.geometry.dispose(); this.m.material.dispose(); this.m.removeFromParent(); this.m = null; } if (!kind) return; const n = { high: 1300, medium: 750, low: 350 }[gfx.quality], g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1), s = new Float32Array(n * 4).map(Math.random); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('sd', new T.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
     const sd = attribute('sd', 'vec4'), box = vec3(44, 22, 26), rain = kind === 'rain', c = this.c = uniform(new T.Vector3()); const vel = rain ? vec3(-5, -26, 0) : vec3(-2.2, -2.6, 0.3); let p = sd.xyz.mul(box).add(vel.mul(time).mul(sd.w.mul(0.4).add(0.8))); if (!rain) p = p.add(vec3(time.mul(1.3).add(sd.w.mul(40)).sin().mul(0.6), 0, 0)); p = mod(p.sub(c), box).add(c).sub(box.mul(0.5)); const v = cameraViewMatrix.mul(vec4(p, 1)); const sz = rain ? vec3(0.02, 0.75, 0) : vec3(0.075, 0.075, 0); const off = positionGeometry.xy.mul(sz.xy); const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); m.vertexNode = cameraProjectionMatrix.mul(v.add(vec4(rain ? off.x.add(off.y.mul(0.19)) : off.x, off.y, 0, 0))); m.colorNode = rain ? vec3(0.8, 0.9, 0.95) : vec3(1, 1, 1); m.opacityNode = rain ? float(0.28) : smoothstep(0.2, 1, uv().sub(0.5).length().mul(2)).oneMinus().mul(0.9); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 6; this.scene.add(this.m);
+  }
+  /** Petals on the meadow wind, or sand smoking over the dunes. */
+  motes(sand) {
+    if (this.m) { this.m.geometry.dispose(); this.m.material.dispose(); this.m.removeFromParent(); } const n = sand ? 90 : 70, g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('sd', new T.InstancedBufferAttribute(new Float32Array(n * 4).map(Math.random), 4)); g.instanceCount = n; const sd = attribute('sd', 'vec4'), box = vec3(40, 13, 26), c = this.c = uniform(new T.Vector3()); let p = sd.xyz.mul(box).add((sand ? vec3(-9, -0.5, 1) : vec3(-1.6, -0.55, 0.5)).mul(time).mul(sd.w.mul(0.5).add(0.7))); if (!sand) p = p.add(vec3(sin(time.mul(1.1).add(sd.w.mul(50))).mul(0.7), sin(time.mul(1.7).add(sd.x.mul(40))).mul(0.3), 0)); p = mod(p.sub(c), box).add(c).sub(box.mul(0.5)); const spin = time.mul(sd.w.mul(3).add(1.5)).add(sd.x.mul(30)), off = positionGeometry.xy.mul(sand ? vec3(0.9, 0.016, 0).xy : vec3(0.09, 0.055, 0).xy), o2 = sand ? off : vec3(off.x.mul(spin.cos()).sub(off.y.mul(spin.sin())), off.x.mul(spin.sin()).add(off.y.mul(spin.cos())).mul(sin(spin.mul(1.7)).mul(0.6).add(0.7)), 0).xy;
+    const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p, 1)).add(vec4(o2, 0, 0))); m.colorNode = sand ? vec3(1, 0.82, 0.55) : mix(vec3(1.0, 0.72, 0.8), vec3(1.0, 0.93, 0.75), varying(sd.w)); m.opacityNode = smoothstep(0.55, 1, uv().sub(0.5).length().mul(2)).oneMinus().mul(sand ? 0.3 : 0.85); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 6; this.scene.add(this.m);
   }
   update(cam) { if (this.m) this.c.value.set(cam.position.x, cam.position.y, cam.position.z - 10); }
 }

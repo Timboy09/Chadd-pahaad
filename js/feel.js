@@ -1,4 +1,5 @@
 // Input, haptics and sound: everything between the player's hands and ears and the game.
+import { Native } from './native.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---- Input ---------------------------------------------------------------------------
@@ -36,21 +37,22 @@ const SHOT = { // [pattern ms], pad strong, pad weak, pad ms, priority
 // Terrain texture: metres between ticks, tick ms, irregularity, pad motors
 const GRAIN = { grass: [1.5, 7, 0.4, 0.1, 0.16], sand: [0.8, 5, 0.1, 0.16, 0.06], mud: [2.1, 13, 0.8, 0.3, 0.05], snow: [0.65, 4, 0.15, 0.03, 0.2], dust: [3.4, 9, 0.3, 0.18, 0.05], bridge: [0.62, 9, 0, 0.2, 0.42] };
 export class Haptics {
-  constructor() { this.level = 1; this.lock = 0; this.pri = 0; this.d = 0; this.next = 1; this.acc = 0; this.log = null; this.phone = typeof navigator !== 'undefined' && 'vibrate' in navigator; this.pad = null; }
-  _v(p) { this.log?.push(p); if (this.phone) try { navigator.vibrate(p); } catch { } }
+  constructor() { this.level = 1; this.lock = 0; this.pri = 0; this.d = 0; this.next = 1; this.acc = 0; this.log = null; this.phone = Native.on || typeof navigator !== 'undefined' && 'vibrate' in navigator; this.pad = null; }
+  /** p = on/off times, a = how hard, 0..1. The Android app can set real motor strength; browsers only know on and off. */
+  _v(p, a = 0.5) { this.log?.push(p); if (Native.on) { const lv = clamp(a * this.level, 0.02, 1) * 255; Native.vibrate([0, ...p.map((v, i) => i % 2 ? v : Math.max(Native.amp ? 12 : 5, v))], [0, ...p.map((v, i) => i % 2 ? 0 : lv * (1 - i * 0.06))]); return; } if (this.phone) try { navigator.vibrate(p); } catch { } }
   _r(s, w, ms) { const a = this.pad?.vibrationActuator; if (a?.playEffect) a.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(s * this.level, 0, 1), weakMagnitude: clamp(w * this.level, 0, 1) }).catch(() => { }); }
-  shot(n, k = 1) { if (!this.level) return; const [p, s, w, ms, pri] = SHOT[n], now = performance.now(); if (now < this.lock && pri < this.pri) return; const q = p.map((v, i) => i % 2 ? v : Math.max(3, Math.round(v * k * this.level))); this.pri = pri; this.lock = now + q.reduce((a, b) => a + b, 0); this._v(q); this._r(s * k, w * k, ms); }
+  shot(n, k = 1) { if (!this.level) return; const [p, s, w, ms, pri] = SHOT[n], now = performance.now(); if (now < this.lock && pri < this.pri) return; const q = p.map((v, i) => i % 2 ? v : Math.max(3, Math.round(v * k * this.level))); this.pri = pri; this.lock = now + q.reduce((a, b) => a + b, 0); this._v(q, 0.25 + Math.max(s, w * 0.6) * k * 0.75); this._r(s * k, w * k, ms); }
   /** Landing: harder hits last longer and get an echo from the suspension rebound. */
-  land(v) { if (!this.level || v < 2.2) return; const k = clamp((v - 2) / 9, 0.08, 1), now = performance.now(); if (now < this.lock && this.pri > 5) return; const p = k > 0.4 ? [Math.round(18 + 60 * k * this.level), 45, Math.round(8 + 18 * k * this.level)] : [Math.round(8 + 40 * k * this.level)]; this.pri = 5; this.lock = now + p.reduce((a, b) => a + b, 0); this._v(p); this._r(0.25 + 0.75 * k, 0.4 * k, 90 + 180 * k); }
+  land(v) { if (!this.level || v < 2.2) return; const k = clamp((v - 2) / 9, 0.08, 1), now = performance.now(); if (now < this.lock && this.pri > 5) return; const p = k > 0.4 ? [Math.round(18 + 60 * k * this.level), 45, Math.round(8 + 18 * k * this.level)] : [Math.round(8 + 40 * k * this.level)]; this.pri = 5; this.lock = now + p.reduce((a, b) => a + b, 0); this._v(p, 0.3 + 0.7 * k); this._r(0.25 + 0.75 * k, 0.4 * k, 90 + 180 * k); }
   /** Called every frame while driving. */
   drive(dt, car, surf, input) {
     if (!this.level) return; this.pad = input.pad; const now = performance.now(), free = now >= this.lock; if (car.dead) return; const sp = Math.abs(car.vx), G = GRAIN[surf];
     if (car.hits) this.d += Math.hypot(car.vx, car.vy) * dt; this.acc += dt; const nitro = car.nitroOn, spin = clamp(Math.abs(car.skid) / 14, 0, 1);
     if (this.acc > 0.075) { this.acc = 0; let s = 0, w = 0; if (car.hits) { s += G[3] * clamp(sp / 14, 0, 1); w += G[4] * clamp(sp / 14, 0, 1); } if (nitro) { s += 0.35; w += 0.65; } w += spin * 0.45; if (car.contact && sp > 2) { s += 0.4; w += 0.4; } if (s + w > 0.04 && free) this._r(s, w, 100);
-      if (free && this.phone) { if (nitro) { this._v([Math.round(22 * this.level), 10, Math.round(16 * this.level)]); return; } if (car.contact && sp > 2) { this._v([Math.round((10 + Math.random() * 18) * this.level)]); return; } if (spin > 0.35) { this._v([Math.round(12 * spin * this.level + 3)]); return; } } }
-    if (free && this.d > this.next && !nitro) { this.d = 0; this.next = G[0] * (1 + (Math.random() - 0.5) * 2 * G[2]) * (1 + sp / 22); if (sp > 1.5) this._v([Math.max(3, Math.round(G[1] * this.level * (0.7 + sp / 30)))]); }
+      if (free && this.phone) { if (nitro) { this._v([Math.round(22 * this.level), 10, Math.round(16 * this.level)], 0.55); return; } if (car.contact && sp > 2) { this._v([Math.round((10 + Math.random() * 18) * this.level)]); return; } if (spin > 0.35) { this._v([Math.round(12 * spin * this.level + 3)], 0.2 + spin * 0.5); return; } } }
+    if (free && this.d > this.next && !nitro) { this.d = 0; this.next = G[0] * (1 + (Math.random() - 0.5) * 2 * G[2]) * (1 + sp / 22); if (sp > 1.5) this._v([Math.max(3, Math.round(G[1] * this.level * (0.7 + sp / 30)))], 0.12 + (G[3] + G[4]) * clamp(sp / 16, 0.3, 1.2)); }
   }
-  stop() { if (this.phone) try { navigator.vibrate(0); } catch { } }
+  stop() { if (Native.on) Native.stop(); else if (this.phone) try { navigator.vibrate(0); } catch { } }
 }
 
 // ---- Sound (all synthesised) ---------------------------------------------------------

@@ -7,6 +7,13 @@ A 3D hill climber where you build the vehicle yourself. Three.js on WebGPU, fall
 
 `npm i --no-save esbuild && npm run build` packs everything into one offline file, `dist/chadd-pahaad.html`.
 
+## Android app
+`tools/build-apk.sh` builds `dist/chadd-pahaad.apk` without Gradle; the tools it needs are listed at its top. The app (`android/`) is one Java class around the system WebView. It holds every file, asks only for vibration, has no internet access, and adds two things a browser cannot give: real vibration strength and a fast gyroscope.
+
+Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android will refuse to update an installed copy. Keep that key out of this repository. Raise `versionCode` in `android/AndroidManifest.xml` with every release.
+
+`.github/workflows/android.yml` builds the app with a throwaway key and drives it in an Android emulator.
+
 ## Controls
 | | Touch | Keyboard | Gamepad |
 |---|---|---|---|
@@ -15,6 +22,7 @@ A 3D hill climber where you build the vehicle yourself. Three.js on WebGPU, fall
 | Nitro | Nitro | Shift | X or RB |
 | Jump (needs a spring) | Jump | Space, Up or W | A |
 | Camera, pause, restart | top right | C, P, R | Y, Start, Back |
+| Look around | turn the phone | | |
 
 ## Where things live
 | File | What to change there |
@@ -23,7 +31,11 @@ A 3D hill climber where you build the vehicle yourself. Three.js on WebGPU, fall
 | `js/stages.js` | Stage length, gravity, grip, hills, rivals |
 | `js/physics.js` | Suspension, tyres, damage, air control. No rendering, runs in Node |
 | `js/feel.js` | Input, vibration patterns (`SHOT`, `GRAIN`), synthesised sound |
-| `js/world.js` | Colours per stage (`LOOK`), terrain, scenery |
+| `js/world.js` | Colours and light per stage (`LOOK`), ground shader, river, streaming |
+| `js/shade.js` | Light state, haze, relief and paving textures, caustics |
+| `js/flora.js`, `js/scenery.js` | Trees and leaves; houses, temples, forts, who stands where (`PLACES`) |
+| `js/director.js` | Every camera shot (`SHOT`, `REEL`), slow motion, tilt |
+| `js/gfx.js` | Renderer, film grade (`GRADE`), shared materials |
 | `js/carview.js` | 3D model of every part |
 | `js/garage.js`, `js/main.js` | Vehicle builder; game loop, scoring, camera, screens |
 
@@ -31,6 +43,7 @@ Bump `V` in `sw.js` with every release so installed copies update.
 
 ## Checks
 - `npm run sim -- 5`: an AI drives every ready-made build up every stage at upgrade level 5.
+- `node tools/app.cjs`: runs the files inside the built APK against a stand-in for the Android side.
 - `node tools/play.cjs` and `node tools/check.cjs out.png '{"stage":"snow","t":12}'`: browser tests and screenshots. They need Playwright and the game served on port 8123.
 
 Three.js is MIT licensed; Baloo 2 and Shrikhand use the SIL Open Font License. Licence texts sit beside the files.

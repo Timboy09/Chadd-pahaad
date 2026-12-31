@@ -1,0 +1,28 @@
+# Builds the Android app and proves it starts and drives in an emulator. The build is signed with a throwaway key.
+name: Android app
+on:
+  push:
+    paths: ['js/**', 'vendor/**', 'android/**', 'index.html', 'style.css', 'tools/build-apk.sh', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: android-${{ github.ref }}, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil
+          npm i --no-save esbuild@0.28.2
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" >/dev/null
+          API_JAR="$ANDROID_HOME/platforms/android-35/android.jar" bash tools/build-apk.sh
+      - name: Drive it in an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          bash tools/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android, path: "dist/*", if-no-files-found: ignore }

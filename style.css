@@ -94,3 +94,13 @@ dialog h2{font-size:34px;text-align:center;margin-bottom:8px}dialog>p{text-align
 #tune{width:auto;left:0;top:44%;border-left:0;border-radius:22px 22px 0 0;grid-template-columns:1fr;padding:16px var(--sr) 96px var(--sl)}#stagelist{height:calc(100% - 90px - var(--sb))}.climb{top:calc(var(--st) + 128px);width:86vw}#pop{top:27%}.pads{--p:calc(clamp(84px,25vw,130px)*var(--ps,1))}body .pads.left,body .pads.right{flex-direction:column;align-items:center;gap:20px}#hint{bottom:auto;top:calc(var(--st) + 190px);width:86vw}}
 @media (orientation:portrait){#gDrive{bottom:calc(var(--sb) + 210px)}}
 @media (prefers-reduced-motion:reduce){dialog[open],#pop div{animation-duration:.01s}#pop div{animation:none}}
+
+/* Film bars for the action shots, and the curtain that covers building a new stage */
+#bars::before, #bars::after { content: ""; position: fixed; left: 0; right: 0; height: 7vh; background: #000; pointer-events: none; transition: transform .45s cubic-bezier(.2, .7, .2, 1); z-index: 1; }
+#bars::before { top: 0; transform: translateY(-101%); }
+#bars::after { bottom: 0; transform: translateY(101%); }
+.film #bars::before, .film #bars::after { transform: none; }
+#curtain { position: fixed; inset: 0; display: grid; place-items: center; background: var(--teal, #0a4f5a); color: #ffe9a8; font: 400 clamp(28px, 6vw, 56px) Shrikhand, serif; opacity: 0; visibility: hidden; transition: opacity .22s, visibility .22s; z-index: 30; }
+#curtain.on { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { #bars { display: none; } #curtain { transition: none; } }
+#hud, #title, #garage { z-index: 2; }

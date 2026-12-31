@@ -1,18 +1,32 @@
 // Renderer set-up, shared materials, generated textures and geometry helpers.
 import * as T from '../vendor/three.js';
 export { T };
-const { texture, positionWorld, vec2 } = T.TSL;
+const { texture, positionWorld, vec2, vec3, vec4, float, mix, smoothstep, uniform, screenUV, screenCoordinate, fract, sin } = T.TSL;
 
-export const gfx = { renderer: null, webgpu: false, quality: 'high', scale: 1, camera: new T.PerspectiveCamera(42, 1, 0.3, 1400) };
+export const gfx = { renderer: null, webgpu: false, quality: 'high', scale: 1, direct: false, finish: false, camera: new T.PerspectiveCamera(42, 1, 0.3, 1400) };
+
+// ---- The film look --------------------------------------------------------------------
+export const GRADE = { exp: uniform(0.98), sat: uniform(1.08), hot: uniform(new T.Color(1.03, 1.0, 0.95)), cool: uniform(new T.Color(0.96, 1.0, 1.05)), vig: uniform(0.3) };
+/** Linear light in, display colour out: exposure, filmic curve, split toning, saturation, vignette, sRGB and a little dither. */
+export function finish(c) {
+  let x = c.mul(GRADE.exp); x = x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)).clamp(0, 1); const l = x.dot(vec3(0.25, 0.65, 0.1));
+  x = mix(vec3(l, l, l), x, GRADE.sat).mul(mix(GRADE.cool, GRADE.hot, l)); const q = screenUV.sub(0.5); x = x.mul(smoothstep(0.12, 0.62, q.dot(q)).mul(GRADE.vig).oneMinus()).max(0);
+  return x.pow(1 / 2.2).add(fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5)).sub(0.5).div(255));
+}
+/** Undo finish() for a picture that was rendered with it, such as a reflection. */
+export function unfinish(c) { const y = c.max(0).pow(2.2).clamp(0, 0.97), A = y.mul(-2.43).add(2.51), B = y.mul(-0.59).add(0.03); return B.mul(B).add(A.mul(y).mul(0.56)).sqrt().sub(B).div(A.mul(2)).div(GRADE.exp); }
+/* Phones: every material finishes its own pixels, so the frame goes straight to the screen with hardware anti-aliasing.
+   That avoids a half-float target plus a full-screen copy, the most expensive thing a tile-based GPU can be asked to do. */
+{ const base = T.NodeMaterial.prototype.setupOutput; T.NodeMaterial.prototype.setupOutput = function (b, o) { o = base.call(this, b, o); return gfx.finish && !this.isShadowPassMaterial && !this.raw ? vec4(finish(o.rgb), o.a) : o; }; }
 
 export async function initRenderer(canvas, forceGL) {
-  const make = async gl => { const r = new T.WebGPURenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', forceWebGL: gl }); await r.init(); return r; };
+  const make = async gl => { const r = new T.WebGPURenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', forceWebGL: gl }); r.toneMapping = T.NoToneMapping; r.outputColorSpace = T.LinearSRGBColorSpace; await r.init(); return r; };
   // three.js falls back to WebGL 2 by itself when WebGPU is missing. It does not when WebGPU exists but fails or hangs, so handle that here.
   let r; try { r = await Promise.race([make(!!forceGL), new Promise((_, no) => setTimeout(no, 9000, new Error('WebGPU did not answer')))]); }
   catch (e) { if (forceGL) throw e; console.warn('WebGPU failed, using WebGL 2:', e.message); const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; r = await make(true); }
   gfx.renderer = r; gfx.webgpu = !!r.backend.isWebGPUBackend;
   if (gfx.webgpu) r.backend.device.lost.then(i => { if (i.reason !== 'destroyed') restartInGL(); });
-  r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+  r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
   return r;
 }
 
@@ -75,11 +89,11 @@ export const merge = list => { const g = T.mergeGeometries(list, false); g.compu
 export class Kit {
   constructor() { this.b = {}; }
   add(mat, g, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const m = new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(1, 1, 1)); g = tint(g, col); g.applyMatrix4(m); (this.b[mat] ||= []).push(g); return this; }
-  box(mat, col, x0, x1, y0, y1, z0, z1, r = 0.03) { const w = x1 - x0, h = y1 - y0, d = z1 - z0; return this.add(mat, r ? new T.RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new T.BoxGeometry(w, h, d), col, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); }
+  box(mat, col, x0, x1, y0, y1, z0, z1, r = 0.03) { const w = x1 - x0, h = y1 - y0, d = z1 - z0; return this.add(mat, r ? new T.RoundedBoxGeometry(w, h, d, gfx.quality === 'high' ? 2 : 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)) : new T.BoxGeometry(w, h, d), col, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); }
   tube(mat, col, a, b, r, seg = 7) { const A = new T.Vector3(...a), B = new T.Vector3(...b), L = A.distanceTo(B), g = new T.CylinderGeometry(r, r, L, seg); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize())); return this.add(mat, g, col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); }
   cylZ(mat, col, x, y, z, r, len, seg = 18, r2 = r) { return this.add(mat, new T.CylinderGeometry(r2, r, len, seg), col, x, y, z, Math.PI / 2); }
   cylX(mat, col, x, y, z, r, len, seg = 16, r2 = r) { return this.add(mat, new T.CylinderGeometry(r2, r, len, seg), col, x, y, z, 0, 0, -Math.PI / 2); }
-  sides(name, x, y, w, h, z = 0.632, rep = 1) { this.add('decal', decal(name, w, h, rep), 0xffffff, x, y, z); return this.add('decal', decal(name, w, h, rep), 0xffffff, x, y, -z, 0, Math.PI); }
+  sides(name, x, y, w, h, z = 0.632, rep = 1, mat = 'decal') { this.add(mat, decal(name, w, h, rep), 0xffffff, x, y, z); return this.add(mat, decal(name, w, h, rep), 0xffffff, x, y, -z, 0, Math.PI); }
 }
 
 // ---- Shared materials -----------------------------------------------------------------
@@ -92,12 +106,13 @@ export const MAT = {
   glow: new T.MeshBasicNodeMaterial({ vertexColors: true, toneMapped: true }),
   decal: std({ map: decalTex, transparent: true, alphaTest: 0.35, roughness: 0.45, side: T.DoubleSide }),
   flat: std({ vertexColors: true, roughness: 0.92, flatShading: true }),
+  art: std({ map: decalTex, transparent: true, alphaTest: 0.35, roughness: 0.45, side: T.DoubleSide }),
 };
 MAT.glow.color.setScalar(2.2);
 export const paintMat = col => std({ color: col, roughness: 0.26, metalness: 0.12 });
 
-export function mountKit(kit, paint, parent = new T.Group(), shadow = true) {
-  for (const k in kit.b) { const m = new T.Mesh(merge(kit.b[k]), k === 'paint' ? paint : MAT[k]); m.castShadow = shadow && k !== 'glass' && k !== 'glow' && k !== 'decal'; m.receiveShadow = shadow && k !== 'glow'; parent.add(m); }
+export function mountKit(kit, paint, parent = new T.Group(), shadow = true, mats = MAT) {
+  for (const k in kit.b) { const m = new T.Mesh(merge(kit.b[k]), k === 'paint' ? paint : mats[k] || MAT[k]); m.castShadow = shadow && k !== 'glass' && k !== 'glow' && k !== 'decal' && k !== 'art'; m.receiveShadow = shadow && k !== 'glow'; parent.add(m); }
   return parent;
 }
 export function dispose(o) { o.traverse(m => { m.geometry?.dispose?.(); if (m.userData.ownMat) { m.material.map?.dispose?.(); m.material.dispose(); } }); o.removeFromParent(); }
