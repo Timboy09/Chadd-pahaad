@@ -7,11 +7,18 @@ export const gfx = { renderer: null, webgpu: false, quality: 'high', scale: 1, c
 
 export async function initRenderer(canvas, forceGL) {
   const make = async gl => { const r = new T.WebGPURenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance', forceWebGL: gl }); await r.init(); return r; };
-  const r = await make(!!forceGL);   // falls back to WebGL 2 by itself when WebGPU is missing
+  // three.js falls back to WebGL 2 by itself when WebGPU is missing. It does not when WebGPU exists but fails or hangs, so handle that here.
+  let r; try { r = await Promise.race([make(!!forceGL), new Promise((_, no) => setTimeout(no, 9000, new Error('WebGPU did not answer')))]); }
+  catch (e) { if (forceGL) throw e; console.warn('WebGPU failed, using WebGL 2:', e.message); const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; r = await make(true); }
   gfx.renderer = r; gfx.webgpu = !!r.backend.isWebGPUBackend;
+  if (gfx.webgpu) r.backend.device.lost.then(i => { if (i.reason !== 'destroyed') restartInGL(); });
   r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
   return r;
 }
+
+/** Reload once on WebGL 2. window.name survives a reload even where storage is blocked. */
+export const wantsGL = () => window.name === 'cp-webgl';
+export function restartInGL() { if (wantsGL()) return false; window.name = 'cp-webgl'; location.reload(); return true; }
 
 export function resize(w, h) {
   const cap = gfx.quality === 'high' ? 2 : gfx.quality === 'medium' ? 1.5 : 1;

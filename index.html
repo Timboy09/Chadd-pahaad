@@ -22,6 +22,7 @@
   <div class="logo"><b lang="hi">चढ़ पहाड़</b><h1>Chadd Pahaad</h1></div>
   <div class="loadbar"><i id="loadfill"></i></div>
   <p id="loadtext">Starting the engine</p>
+  <noscript>This preview cannot run the game. Open the file in Chrome, Edge or Safari.</noscript>
 </section>
 
 <section id="title" class="screen">
@@ -84,6 +85,7 @@
 <dialog id="dPreset"><h2>Ready-made builds</h2><p>Replaces what is on the grid. Undo brings it back.</p><div id="presets"></div><button class="btn cream" data-close>Close</button></dialog>
 <dialog id="dSettings"><h2>Settings</h2><div id="settings"></div><button class="btn" data-close>Done</button></dialog>
 <div id="toast" role="status"></div>
+<script>addEventListener("error",function(e){if(document.body.dataset.screen==="load")document.getElementById("loadtext").textContent="Could not start: "+(e.message||"a game file did not load")+". Check the connection and reload."},true)</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

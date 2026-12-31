@@ -16,9 +16,11 @@ export class Input {
     el.addEventListener('pointerdown', e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } ids.add(e.pointerId); set(); });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { ids.delete(e.pointerId); set(); }); el.addEventListener('contextmenu', e => e.preventDefault());
   }
+  /** Embedded pages may be refused gamepad access, and then the call throws. Never let that reach the game loop. */
+  findPad() { if (this.noPad) return null; try { return [...(navigator.getGamepads?.() || [])].find(q => q && q.connected) || null; } catch { this.noPad = true; return null; } }
   read() {
     let g = this.t.gas || (this.k.has('gas') ? 1 : 0), b = this.t.brake || (this.k.has('brake') ? 1 : 0), n = !!this.t.nitro || this.k.has('nitro'), j = !!this.edge.jump; this.edge.jump = 0;
-    const p = this.pad = [...(navigator.getGamepads?.() || [])].find(q => q && q.connected) || null;
+    const p = this.pad = this.findPad();
     if (p) { const v = i => p.buttons[i]?.value || 0, now = p.buttons.map(q => q.pressed), hit = i => now[i] && !this.prev[i]; g = Math.max(g, v(7), p.axes[0] > 0.35 ? p.axes[0] : 0); b = Math.max(b, v(6), p.axes[0] < -0.35 ? -p.axes[0] : 0); n ||= !!(now[2] || now[5]); if (hit(0)) j = true; if (this.enabled) { if (hit(3)) this.on.camera?.(); if (hit(9)) this.on.pause?.(); if (hit(8)) this.on.restart?.(); } this.prev = now; }
     return { gas: g, brake: b, nitro: n, jump: j };
   }

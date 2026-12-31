@@ -73,7 +73,7 @@ export class World {
     this.scene.fog = new T.Fog(L.hor, L.fog[0], L.fog[1]); this.scene.background = null;
     this.sun.color.set(L.sun); this.sun.intensity = L.sunI; this.hemi.color.set(L.sky); this.hemi.groundColor.set(L.gnd); this.hemi.intensity = L.hemi; const ms = gfx.quality === 'high' ? 2048 : 1024; if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; } this.dir = new T.Vector3(...L.dir).normalize();
     this.R = rng(stage.seed * 7 + 1); this.makeSky(L); this.makeMountains(L); this.makeMats(L);
-    const Q = gfx.quality; this.ahead = Q === 'high' ? 6 : Q === 'medium' ? 5 : 4; this.nGrass = Math.round((Q === 'high' ? 3400 : Q === 'medium' ? 1700 : 700) * L.gn); this.kP = Q === 'low' ? 0.55 : 1;
+    const Q = gfx.quality; this.ahead = Q === 'high' ? 6 : Q === 'medium' ? 5 : 4; this.nGrass = Math.round((Q === 'high' ? 3400 : Q === 'medium' ? 1700 : 700) * L.gn); this.kP = Q === 'low' || this.light ? 0.55 : 1; if (this.light) this.nGrass = Math.round(this.nGrass * 0.4);
     this.propGeo = L.props.map(n => PROP[n](this.R, L)); this.slots = []; for (let i = 0; i < this.ahead + 3; i++) this.slots.push(this.makeSlot());
     // set pieces
     for (const b of track.bridges) root.add(bridgeModel(track, b));
@@ -84,6 +84,8 @@ export class World {
     const im = (g, m, n) => { const o = new T.InstancedMesh(g, m, n); o.frustumCulled = false; o.castShadow = true; o.count = 0; o.instanceMatrix.setUsage(T.DynamicDrawUsage); root.add(o); return o; };
     this.iCoin = im(this.coinGeo, cm, 90); this.iCan = im(this.canGeo, pm, 6); this.iNitro = im(this.nitroGeo, pm, 4); this.lastX = null;
   }
+  /** Shed work on slow devices: thinner grass, no shadows. */
+  lighten() { if (this.light) return; this.light = true; this.sun.castShadow = false; for (const s of this.slots) if (s.gg) s.gg.instanceCount = Math.round(this.nGrass * 0.4); }
   unload() { if (!this.root) return; for (const s of this.slots) { dispose(s.g); } for (const p of this.propGeo) p[0].dispose(); dispose(this.root); for (const m of this.mats || []) m.dispose(); this.root = null; }
   // --- height of the visible ground anywhere
   height(x, z) {
