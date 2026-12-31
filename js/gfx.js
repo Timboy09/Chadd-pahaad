@@ -24,7 +24,6 @@ export async function initRenderer(canvas, forceGL) {
   // three.js falls back to WebGL 2 by itself when WebGPU is missing. It does not when WebGPU exists but fails or hangs, so handle that here.
   let r; try { r = await Promise.race([make(!!forceGL), new Promise((_, no) => setTimeout(no, 9000, new Error('WebGPU did not answer')))]); }
   catch (e) { if (forceGL) throw e; console.warn('WebGPU failed, using WebGL 2:', e.message); const c = canvas.cloneNode(); canvas.replaceWith(c); canvas = c; r = await make(true); }
-  const gl = r.backend.gl, V = document.body.dataset.v; if (gl && V) { const sub = gl.bufferSubData.bind(gl), U = gl.UNIFORM_BUFFER; gl.bufferSubData = (t, o, s, ...a) => t !== U ? sub(t, o, s, ...a) : V === 'full' ? sub(U, 0, s) : V === 'data' ? gl.bufferData(U, s, gl.DYNAMIC_DRAW) : sub(t, o, s, ...a); }
   gfx.renderer = r; gfx.webgpu = !!r.backend.isWebGPUBackend;
   if (gfx.webgpu) r.backend.device.lost.then(i => { if (i.reason !== 'destroyed') restartInGL(); });
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;

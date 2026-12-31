@@ -2,11 +2,12 @@
 # Installs dist/chadd-pahaad.apk in a fresh Android emulator, holds the gas pedal, and checks that the car moved. Needs an Android SDK.
 set -uo pipefail; cd "$(dirname "$0")/.."; API=${API:-34}; B="$ANDROID_HOME/cmdline-tools/latest/bin"; export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH" ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 IMG="system-images;android-$API;google_apis;x86_64"; yes | "$B/sdkmanager" "$IMG" emulator platform-tools > /dev/null; mkdir -p "$ANDROID_AVD_HOME"; echo no | "$B/avdmanager" create avd -f -n cp -k "$IMG" -d pixel_6 > /dev/null
-emulator -avd cp -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${GPU:-swiftshader_indirect} -memory 4096 -cores 4 > dist/emulator.txt 2>&1 & EM=$!; trap 'kill $EM 2>/dev/null' EXIT
+# swangle = ANGLE. The older swiftshader_indirect renderer draws this game's colours wrongly.
+emulator -avd cp -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${GPU:-swangle_indirect} -memory 4096 -cores 4 > dist/emulator.txt 2>&1 & EM=$!; trap 'kill $EM 2>/dev/null' EXIT
 timeout 300 adb wait-for-device; for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
 adb shell wm size 540x1200; adb shell wm density 210 # small, because an emulator draws on the CPU
 adb shell settings put system accelerometer_rotation 1; adb shell settings put secure immersive_mode_confirmations confirmed
-echo "WebView: $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName)  GL: $(adb shell dumpsys SurfaceFlinger | grep -m1 GLES)"; adb install -r dist/chadd-pahaad.apk || exit 1
+echo "WebView: $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName)"; adb install -r dist/chadd-pahaad.apk || exit 1
 adb logcat -c; adb shell am start -W -n app.chaddpahaad/.MainActivity
 for i in $(seq 60); do adb logcat -d -s ChaddPahaad:* AndroidRuntime:E > dist/log.txt; grep -q READY dist/log.txt && break; sleep 3; done
 tail -20 dist/log.txt; grep -q READY dist/log.txt || { adb exec-out screencap -p > dist/failed.png; echo "FAIL: the game never became ready"; exit 1; }
@@ -24,5 +25,7 @@ import base64, io
 for n in ('1-title', '2-start', '3-drive', '5-back'):
     o = io.BytesIO(); Image.open(f'dist/{n}.png').convert('RGB').resize((640, 288)).save(o, 'JPEG', quality=60); print(f'THUMB {n}', base64.b64encode(o.getvalue()).decode())
 assert d > 6, 'FAIL: holding the gas pedal did not move the picture'
+im = Image.open('dist/3-drive.png').convert('RGB'); w, h = im.size; sky = [im.getpixel((int(w * x / 100), int(h * 0.17))) for x in range(38, 80, 3)]; mid = sorted(sky, key=sum)[len(sky) // 2]; print('sky', mid)
+assert sum(mid) > 330 and mid[2] >= mid[0], 'FAIL: the sky is not a daylight blue'
 P
 echo "OK: installed, started, drove, survived the back button"

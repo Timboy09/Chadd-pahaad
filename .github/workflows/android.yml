@@ -13,20 +13,10 @@ jobs:
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { v: full, gpu: swiftshader_indirect, api: 34 }
-          - { v: data, gpu: swiftshader_indirect, api: 34 }
-          - { v: base, gpu: swangle_indirect, api: 34 }
-          - { v: base, gpu: swiftshader_indirect, api: 35 }
-    env: { GPU: "${{ matrix.gpu }}", API: "${{ matrix.api }}" }
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
-          sed -i 's#<body #<body data-v="${{ matrix.v }}" #' index.html
           sudo apt-get update -q && sudo apt-get install -qy aapt apksigner zipalign dalvik-exchange libandroid-23-java python3-pil
           npm i --no-save esbuild@0.28.2
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" >/dev/null
@@ -37,4 +27,4 @@ jobs:
           bash tools/emulator.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "android-${{ matrix.v }}-${{ matrix.gpu }}-${{ matrix.api }}", path: "dist/*", if-no-files-found: ignore }
+        with: { name: android, path: "dist/*", if-no-files-found: ignore }
