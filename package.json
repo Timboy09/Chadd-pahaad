@@ -1,0 +1,1 @@
+{"name":"chadd-pahaad","private":true,"type":"module","scripts":{"start":"npx -y serve .","sim":"node tools/sim.mjs","build":"node tools/build-single.mjs"}}

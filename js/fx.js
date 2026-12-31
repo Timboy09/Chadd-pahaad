@@ -1,0 +1,36 @@
+// Particles, weather and part debris.
+import { T, gfx } from './gfx.js';
+import { partMesh } from './carview.js';
+const { attribute, uv, vec3, vec4, float, smoothstep, positionGeometry, cameraProjectionMatrix, cameraViewMatrix, time, uniform, mod, varying } = T.TSL;
+
+export class Particles {
+  constructor(scene, n = 420) {
+    this.n = n; this.k = 0; this.p = Array.from({ length: n }, () => ({ life: 0 })); const g = this.g = new T.InstancedBufferGeometry(); const q = new T.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+    this.A = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); this.B = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('pA', this.A); g.setAttribute('pB', this.B); g.instanceCount = n;
+    const a = attribute('pA', 'vec4'), b = varying(attribute('pB', 'vec4')); const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(a.xyz, 1)).add(vec4(positionGeometry.xy.mul(a.w), 0, 0)));
+    const d = uv().sub(0.5).length().mul(2); m.colorNode = b.xyz; m.opacityNode = smoothstep(0.35, 1, d).oneMinus().mul(b.w); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 5; scene.add(this.m); this.c = new T.Color();
+  }
+  emit(x, y, z, o) { const p = this.p[this.k = (this.k + 1) % this.n]; p.x = x; p.y = y; p.z = z; p.vx = o.vx || 0; p.vy = o.vy || 0; p.vz = o.vz || 0; p.s = o.s || 0.3; p.gr = o.grow ?? 1; p.life = p.max = o.life || 0.8; p.g = o.g || 0; p.dr = o.drag ?? 1.5; p.a = o.a ?? 0.5; this.c.set(o.c ?? 0xffffff); const h = o.hot || 1; p.r = this.c.r * h; p.gg = this.c.g * h; p.b = this.c.b * h; }
+  burst(n, x, y, z, sp, f) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, b = Math.random() * 2 - 1, v = sp * (0.3 + Math.random() * 0.7), q = Math.sqrt(1 - b * b); this.emit(x, y, z, { vx: Math.cos(a) * q * v, vy: Math.sin(a) * q * v + (f.up || 0), vz: b * v * 0.7, ...f, c: Array.isArray(f.c) ? f.c[i % f.c.length] : f.c }); } }
+  update(dt) { const A = this.A.array, B = this.B.array; for (let i = 0; i < this.n; i++) { const p = this.p[i], j = i * 4; if (p.life <= 0) { A[j + 3] = 0; B[j + 3] = 0; continue; } p.life -= dt; const d = Math.exp(-p.dr * dt); p.vx *= d; p.vy = p.vy * d - p.g * dt; p.vz *= d; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const t = 1 - Math.max(0, p.life) / p.max; A[j] = p.x; A[j + 1] = p.y; A[j + 2] = p.z; A[j + 3] = p.s * (1 + p.gr * t * 2); B[j] = p.r; B[j + 1] = p.gg; B[j + 2] = p.b; B[j + 3] = p.a * (1 - t) * Math.min(1, t * 12 + 0.25); } this.A.needsUpdate = this.B.needsUpdate = true; }
+  clear() { for (const p of this.p) p.life = 0; }
+}
+
+/** Rain or snow, computed entirely in the vertex stage inside a box that follows the camera. */
+export class Weather {
+  constructor(scene) { this.scene = scene; this.m = null; }
+  set(kind) {
+    if (this.m) { this.m.geometry.dispose(); this.m.material.dispose(); this.m.removeFromParent(); this.m = null; } if (!kind) return; const n = { high: 1300, medium: 750, low: 350 }[gfx.quality], g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1), s = new Float32Array(n * 4).map(Math.random); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('sd', new T.InstancedBufferAttribute(s, 4)); g.instanceCount = n;
+    const sd = attribute('sd', 'vec4'), box = vec3(44, 22, 26), rain = kind === 'rain', c = this.c = uniform(new T.Vector3()); const vel = rain ? vec3(-5, -26, 0) : vec3(-2.2, -2.6, 0.3); let p = sd.xyz.mul(box).add(vel.mul(time).mul(sd.w.mul(0.4).add(0.8))); if (!rain) p = p.add(vec3(time.mul(1.3).add(sd.w.mul(40)).sin().mul(0.6), 0, 0)); p = mod(p.sub(c), box).add(c).sub(box.mul(0.5)); const v = cameraViewMatrix.mul(vec4(p, 1)); const sz = rain ? vec3(0.02, 0.75, 0) : vec3(0.075, 0.075, 0); const off = positionGeometry.xy.mul(sz.xy); const m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); m.vertexNode = cameraProjectionMatrix.mul(v.add(vec4(rain ? off.x.add(off.y.mul(0.19)) : off.x, off.y, 0, 0))); m.colorNode = rain ? vec3(0.8, 0.9, 0.95) : vec3(1, 1, 1); m.opacityNode = rain ? float(0.28) : smoothstep(0.2, 1, uv().sub(0.5).length().mul(2)).oneMinus().mul(0.9); this.m = new T.Mesh(g, m); this.m.frustumCulled = false; this.m.renderOrder = 6; this.scene.add(this.m);
+  }
+  update(cam) { if (this.m) this.c.value.set(cam.position.x, cam.position.y, cam.position.z - 10); }
+}
+
+/** Torn-off parts tumbling down the hill. */
+export class Debris {
+  constructor(scene) { this.scene = scene; this.l = []; }
+  add(ev, paint) { const d = ev.p.d, m = partMesh(ev.p.id, paint), g = new T.Group(); const wheel = d.cat === 'wheel'; m.position.set(wheel ? 0 : -d.w * 0.25, wheel ? 0 : -d.h * 0.25, 0); g.add(m); g.position.set(ev.x, ev.y, 0); g.rotation.z = ev.a; this.scene.add(g); this.l.push({ g, vx: ev.vx * 0.9 + (Math.random() - 0.5) * 4, vy: ev.vy * 0.4 + 3 + Math.random() * 4, vz: (Math.random() - 0.35) * 5, w: (Math.random() - 0.5) * 14, wx: (Math.random() - 0.5) * 6, r: wheel ? d.r : 0.22, t: 9, wheel }); if (this.l.length > 14) this.kill(0); }
+  kill(i) { const o = this.l[i]; o.g.traverse(m => m.geometry?.dispose()); o.g.removeFromParent(); this.l.splice(i, 1); }
+  update(dt, track, G) { for (let i = this.l.length - 1; i >= 0; i--) { const o = this.l[i], p = o.g.position; o.t -= dt; o.vy -= G * dt; p.x += o.vx * dt; p.y += o.vy * dt; p.z = Math.max(-4.5, Math.min(5, p.z + o.vz * dt)); const h = track.h(p.x) + o.r; if (p.y < h) { p.y = h; const s = track.slope(p.x), l = 1 / Math.hypot(1, s), nx = -s * l, ny = l, vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= nx * vn * 1.45; o.vy -= ny * vn * 1.45; } const k = Math.exp(-(o.wheel ? 0.25 : 2.6) * dt); o.vx *= k; o.vz *= 0.94; o.wx *= 0.9; o.w = o.wheel ? -o.vx / o.r : o.w * 0.93; } o.g.rotation.z += o.w * dt; o.g.rotation.x += o.wx * dt; if (o.t < 0) this.kill(i); } }
+  clear() { while (this.l.length) this.kill(0); }
+}

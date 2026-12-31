@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chadd Pahaad</title>
+<meta name="claude:search" content="A 3D hill climb driving game set in painted Himalayan hills. Snap engines, wheels, rockets, wings and balloons onto a grid to build a vehicle, then drive it up five stages with flips, nitro, breakable parts, coins and upgrades. Bright Indian truck-art look, similar in genre to side-scrolling hill climb racers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a4f5a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chadd Pahaad">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="load">
+<canvas id="view" aria-label="Game view"></canvas>
+
+<section id="load" class="screen">
+  <div class="logo"><b lang="hi">चढ़ पहाड़</b><h1>Chadd Pahaad</h1></div>
+  <div class="loadbar"><i id="loadfill"></i></div>
+  <p id="loadtext">Starting the engine</p>
+</section>
+
+<section id="title" class="screen">
+  <div class="logo"><b lang="hi">चढ़ पहाड़</b><h1>Chadd Pahaad</h1><p>Build it. Climb it. Break it.</p></div>
+  <div class="row">
+    <button class="btn big" id="tDrive">Drive</button>
+    <button class="btn big teal" id="tGarage">Build your vehicle</button>
+  </div>
+  <button class="btn small cream" id="install" hidden>Install the app</button>
+</section>
+
+<section id="garage" class="screen">
+  <header>
+    <nav id="tabs" role="tablist" aria-label="Garage">
+      <button role="tab" data-tab="build">Build</button><button role="tab" data-tab="tune">Upgrade</button><button role="tab" data-tab="stage">Stages</button>
+    </nav>
+    <span class="coins"><i></i><b id="gCoins">0</b></span>
+    <button class="icon" id="gSet" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button>
+  </header>
+
+  <aside id="stats" aria-label="Vehicle numbers"></aside>
+  <div id="selbar" hidden><b id="selName"></b><button class="btn small red" id="selDel">Remove</button></div>
+  <div id="tools">
+    <button class="btn small cream" id="bUndo">Undo</button><button class="btn small cream" id="bPreset">Ready-made</button><button class="btn small cream" id="bClear">Clear</button>
+  </div>
+  <div id="issue" role="status"></div>
+
+  <footer id="tray">
+    <div id="cats" role="tablist" aria-label="Part types"></div>
+    <div id="partinfo"></div>
+    <div id="parts"></div>
+  </footer>
+  <button class="btn big" id="gDrive"><span>Drive</span><small id="gStage"></small></button>
+
+  <div id="tune" class="sheet"><div class="col"><h2>Upgrades</h2><div id="ups"></div></div><div class="col"><h2>Set-up</h2><div id="sliders"></div><h2>Paint</h2><div id="paints"></div></div></div>
+  <div id="stage" class="sheet"><div id="stagelist"></div></div>
+</section>
+
+<section id="hud" class="screen" aria-label="Driving">
+  <div class="tl">
+    <span class="coins"><i></i><b id="hCoins">0</b></span>
+    <div class="gauge fuel" id="hFuel"><i></i><span>Fuel</span></div>
+    <div class="gauge nitro" id="hNitro"><i></i><span>Nitro</span></div>
+  </div>
+  <div class="climb" aria-hidden="true"><svg id="profile" preserveAspectRatio="none"></svg><i id="pMe"></i><i id="pRival"></i></div>
+  <div class="tr">
+    <div class="stone"><b id="hDist">0</b><span>metres</span></div>
+    <div class="side"><button class="icon" id="hPause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button><button class="icon" id="hCam" aria-label="Change camera"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3"/></svg></button></div>
+    <p id="hRival"></p>
+  </div>
+  <div id="pop" aria-live="polite"></div>
+  <p id="hint"></p>
+  <div class="pads left"><button class="act" id="pJump"><span>Jump</span></button><button class="pedal" id="pBrake" aria-label="Brake"><i></i><span>Brake</span></button></div>
+  <div class="pads right"><button class="act hot" id="pNitro"><span>Nitro</span></button><button class="pedal" id="pGas" aria-label="Gas"><i></i><span>Gas</span></button></div>
+  <div id="flash"></div>
+</section>
+
+<dialog id="dPause"><h2>Paused</h2><div class="stack"><button class="btn" id="dResume">Keep driving</button><button class="btn teal" id="dRestart">Restart</button><button class="btn teal" id="dGarage">Garage</button><button class="btn cream" id="dSet">Settings</button></div></dialog>
+<dialog id="dOver"><h2 id="oTitle"></h2><p id="oSub"></p><div id="oRows"></div><div class="row"><button class="btn" id="oAgain">Try again</button><button class="btn teal" id="oGarage">Garage</button><button class="btn" id="oNext">Next stage</button></div></dialog>
+<dialog id="dPreset"><h2>Ready-made builds</h2><p>Replaces what is on the grid. Undo brings it back.</p><div id="presets"></div><button class="btn cream" data-close>Close</button></dialog>
+<dialog id="dSettings"><h2>Settings</h2><div id="settings"></div><button class="btn" data-close>Done</button></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

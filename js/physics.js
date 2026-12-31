@@ -1,0 +1,184 @@
+// 2-D vehicle dynamics. A car is one compound rigid body built from grid parts, plus sprung wheels.
+// Local space: metres from the grid's bottom-left corner, +x forward, +y up. Angle is CCW, so nose-up is positive.
+import { PARTS, CS, occupancy, connectedToCab, isWheel } from './parts.js';
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export const HZ = 240, DT = 1 / HZ;
+
+/** Static numbers for the garage read-out. */
+export function analyse(parts, up = {}, tune = {}) {
+  let m = 0, mx = 0, my = 0, F = 0, P = 0, fuel = 0, burn = 0; const wheels = [];
+  for (const p of parts) { const d = PARTS[p.id]; const w = d.w * CS, h = d.h * CS;
+    const cx = p.c * CS + w / 2, cy = isWheel(p.id) ? p.r * CS - 0.2 : p.r * CS + h / 2;
+    m += d.mass; mx += d.mass * cx; my += d.mass * cy; F += d.F || 0; P += d.P || 0; fuel += d.fuel || 0; burn += d.burn || 0; if (isWheel(p.id)) wheels.push({ x: cx, d }); }
+  const e = 1 + 0.07 * (up.engine || 0), gear = tune.gear ?? 1; F *= e / gear; P *= e; fuel *= 1 + 0.09 * (up.fuel || 0);
+  const xs = wheels.map(w => w.x), cx = m ? mx / m : 0, a = Math.min(...xs), b = Math.max(...xs);
+  const ok = connectedToCab(parts), loose = parts.map((_, i) => i).filter(i => !ok.has(i));
+  const issues = [];
+  if (!parts.some(p => PARTS[p.id].cat === 'cab')) issues.push('Add a cabin for the driver');
+  if (!parts.some(p => PARTS[p.id].cat === 'engine')) issues.push('Add an engine');
+  if (wheels.length < 2) issues.push('Add at least two wheels');
+  if (loose.length && !issues.some(i => i.includes('cabin'))) issues.push(`${loose.length} part${loose.length > 1 ? 's are' : ' is'} not attached to the cabin`);
+  const drag = 1.1; const vmax = Math.min(33 * gear, Math.cbrt(P / drag) || 0);
+  return { mass: m, F, P, fuel, burn, cx, cy: m ? my / m : 0, climb: m ? F / (m * 12) : 0, vmax, front: xs.length > 1 && b > a ? clamp((cx - a) / (b - a), -0.5, 1.5) : 0.5, loose, issues, secs: burn ? fuel / (burn * 1.6 + 0.4) : 0 };
+}
+
+export class Car {
+  constructor(parts, up = {}, tune = {}, env, opts = {}) {
+    this.env = env; this.opts = opts; this.up = up; this.tune = { stiff: 1, gear: 1, drive: 0.5, ...tune };
+    this.parts = parts.map(p => { const d = PARTS[p.id]; const hp = d.hp * (1 + 0.12 * (up.armour || 0)); return { ...p, d, hp, max: hp, alive: true, x: p.c * CS, y: p.r * CS, w: d.w * CS, h: d.h * CS }; });
+    this.x = 0; this.y = 0; this.a = 0; this.vx = 0; this.vy = 0; this.w = 0; this.m = 0; this.cx = 0; this.cy = 0;
+    this.events = []; this.air = 0; this.ground = 0; this.dead = false; this.headHit = false; this.nitro = 1; this.springCd = 0; this.throttle = 0; this.skid = 0; this.rpm = 0; this.nitroOn = false; this.power = opts.power || 1;
+    this.rebuild(true); this.fuel = this.fuelMax; this.setupSprings();
+  }
+  live(cat) { return this.parts.filter(p => p.alive && p.d.cat === cat); }
+  has(id) { return this.parts.filter(p => p.alive && p.id === id).length; }
+  /** Recompute mass properties, keeping every surviving point where it is in the world. */
+  rebuild(first) {
+    const ocx = this.cx, ocy = this.cy; let m = 0, mx = 0, my = 0;
+    const A = this.parts.filter(p => p.alive);
+    const c = p => p.d.cat === 'wheel' ? [p.x + CS / 2, p.y - 0.25] : [p.x + p.w / 2, p.y + p.h / 2];
+    for (const p of A) { const [x, y] = c(p); m += p.d.mass; mx += x * p.d.mass; my += y * p.d.mass; }
+    this.cx = mx / m; this.cy = my / m; let I = 0;
+    for (const p of A) { const [x, y] = c(p), dx = x - this.cx, dy = y - this.cy; const s = p.d.cat === 'wheel' ? 0.18 : (p.w * p.w + p.h * p.h) / 12; I += p.d.mass * (dx * dx + dy * dy + s); }
+    this.m = m; this.I = I * 1.15 + 20;
+    if (!first) { const dx = this.cx - ocx, dy = this.cy - ocy, C = Math.cos(this.a), S = Math.sin(this.a), wx = dx * C - dy * S, wy = dx * S + dy * C; this.x += wx; this.y += wy; this.vx -= this.w * wy; this.vy += this.w * wx; }
+    let F = 0, P = 0, burn = 0, cap = 0;
+    for (const p of A) { F += p.d.F || 0; P += p.d.P || 0; burn += p.d.burn || 0; cap += p.d.fuel || 0; }
+    const e = (1 + 0.07 * (this.up.engine || 0)) * this.power; this.F = F * e / this.tune.gear; this.P = P * e; this.burn = burn; this.fuelMax = Math.max(1, cap * (1 + 0.09 * (this.up.fuel || 0))); if (!first) this.fuel = Math.min(this.fuel, this.fuelMax);
+    this.rockets = A.filter(p => p.id === 'rocket'); this.springs = A.filter(p => p.id === 'spring'); this.wings = A.filter(p => p.id === 'wing'); this.spoilers = A.filter(p => p.id === 'spoiler'); this.balloons = A.filter(p => p.id === 'balloon'); this.gyros = A.filter(p => p.id === 'gyro').length;
+    this.cab = A.find(p => p.d.cat === 'cab');
+    const old = this.wheels || [];
+    this.wheels = A.filter(p => p.d.cat === 'wheel').sort((a, b) => a.x - b.x).map(p => old.find(w => w.p === p) || { p, x: p.x + CS / 2, y: p.y + 0.06, r: p.d.r, comp: 0, spin: 0, ang: 0, hit: false, slip: 0, N: 0, m: p.d.mass, Iw: 0.7 * p.d.mass * p.d.r * p.d.r });
+    // Drive split: tune.drive 0 = rear only, 1 = front only.
+    const n = this.wheels.length, d = this.tune.drive; let sum = 0;
+    this.wheels.forEach((w, i) => { const t = n > 1 ? i / (n - 1) : 0.5; w.share = Math.max(0, d < 0.5 ? 1 - t * (1 - 2 * d) : 1 - (1 - t) * (2 * d - 1)); if (w.share < 0.02) w.share = 0; sum += w.share; });
+    this.wheels.forEach(w => { w.share = sum ? w.share / sum : 1 / n; });
+    // Collision points: outer corners only.
+    const occ = occupancy(A), pts = new Map();
+    for (const p of A) { if (p.d.cat === 'wheel' || p.id === 'balloon') continue; for (let i = 0; i <= p.d.w; i++) for (let j = 0; j <= p.d.h; j++) { const gc = p.c + i, gr = p.r + j;
+      const full = occ.has(gc + ',' + gr) && occ.has((gc - 1) + ',' + gr) && occ.has(gc + ',' + (gr - 1)) && occ.has((gc - 1) + ',' + (gr - 1)); if (!full && !pts.has(gc + ',' + gr)) pts.set(gc + ',' + gr, { x: gc * CS, y: gr * CS, p }); } }
+    this.pts = [...pts.values()];
+    if (this.cab) { const hd = this.cab.d.head; this.head = { x: this.cab.x + hd[0], y: this.cab.y + hd[1] }; }
+    this.R = 0; for (const q of this.pts) this.R = Math.max(this.R, Math.hypot(q.x - this.cx, q.y - this.cy)); for (const w of this.wheels) this.R = Math.max(this.R, Math.hypot(w.x - this.cx, w.y - this.cy) + 1.2);
+  }
+  setupSprings() {
+    const su = this.up.susp || 0, n = Math.max(1, this.wheels.length), g = Math.max(6, this.env.g);
+    this.travel = 0.36 + 0.022 * su; const mm = this.m / n;
+    this.k = mm * g / (0.34 * this.travel) * this.tune.stiff; this.c = 2 * (0.42 + 0.02 * su) * Math.sqrt(this.k * mm);
+    this.brakeF = this.m * 12 * 0.95;
+  }
+  toWorld(lx, ly) { const C = Math.cos(this.a), S = Math.sin(this.a), dx = lx - this.cx, dy = ly - this.cy; return [this.x + dx * C - dy * S, this.y + dx * S + dy * C]; }
+  /** Put the car on its wheels at track position x. */
+  place(track, x) {
+    this.a = Math.atan(track.slope(x)); this.vx = this.vy = this.w = 0; this.x = x; let low = 1e9;
+    for (const w of this.wheels) low = Math.min(low, w.y - this.travel * 0.66 - w.r - this.cy); if (low === 1e9) low = -this.cy;
+    let y = track.h(x); this.y = y - low + 0.02; for (const w of this.wheels) { w.spin = 0; w.comp = 0.34 * this.travel; } this.air = 0;
+  }
+  impulse(px, py, jx, jy) { this.vx += jx / this.m; this.vy += jy / this.m; this.w += ((px - this.x) * jy - (py - this.y) * jx) / this.I; }
+  forward() { return this.vx * Math.cos(this.a) + this.vy * Math.sin(this.a); }
+
+  step(track, input, dt = DT) {
+    const E = this.env, C = Math.cos(this.a), S = Math.sin(this.a), m = this.m; this._track = track;
+    let gas = this.dead ? 0 : input.gas, brake = this.dead ? 0 : input.brake;
+    const hasFuel = this.fuel > 0; if (!hasFuel) gas = 0;
+    const fwd = this.vx * C + this.vy * S, sp = Math.hypot(this.vx, this.vy);
+    this.vy -= E.g * dt;
+    // Aero
+    if (E.air) { const q = E.air * dt / m, dr = 1.1 * sp * q; this.vx -= this.vx * dr; this.vy -= this.vy * dr;
+      for (const w of this.wings) if (sp > 4) { const [px, py] = this.toWorld(w.x + w.w / 2, w.y + w.h / 2); const aoa = Math.asin(clamp((C * this.vy - S * this.vx) / sp, -1, 1)); let cl = clamp(0.55 - 2.2 * aoa, -0.5, 1.5); if (Math.abs(aoa) > 0.75 || fwd < 0) cl *= 0.2; const L = Math.min(9 * sp * cl, m * E.g / Math.max(4, sp) * 1.1) * E.air * dt; this.impulse(px, py, -this.vy * L, this.vx * L); this.w *= 1 - 0.6 * dt; }
+      for (const s of this.spoilers) { const [px, py] = this.toWorld(s.x + 0.25, s.y + 0.4); const L = 4.5 * fwd * Math.abs(fwd) * E.air * dt; if (fwd > 0) this.impulse(px, py, S * L, -C * L); }
+      for (const b of this.balloons) { const [px, py] = this.toWorld(b.x + 0.25, b.y + 2.2); this.impulse(px, py, -this.vx * 9 * dt, 2100 * E.air * dt); } }
+    // Rockets
+    this.nitroOn = !this.dead && input.nitro && this.rockets.length > 0 && this.nitro > 0;
+    if (this.nitroOn) { this.nitro = Math.max(0, this.nitro - dt / 2.4); for (const r of this.rockets) { const [px, py] = this.toWorld(r.x, r.y + 0.25), T = r.d.thrust * dt; this.impulse(px, py, C * T, S * T); } }
+    else this.nitro = Math.min(1, this.nitro + dt * 0.022);
+    // Jump springs
+    this.springCd -= dt;
+    if (input.jump && !this.dead && this.springs.length && this.springCd <= 0 && this.ground > 0) { this.springCd = 1.5; const J = m * Math.sqrt(E.g) * 1.75 / Math.sqrt(this.springs.length); for (const s of this.springs) { const [px, py] = this.toWorld(s.x + 0.25, s.y); this.impulse(px, py, -S * J * 0.6, C * J); } this.events.push({ t: 'jump' }); }
+
+    // Wheels
+    let hits = 0, maxSlip = 0, rev = false; const reversing = brake > 0 && gas === 0 && fwd < 1 && hasFuel, thr = gas - (reversing ? brake * 0.5 : 0);
+    const braking = brake > 0 && !reversing; const nw = this.wheels.length || 1, vtop = 33 * this.tune.gear; let surfV = 0;
+    const gripK = E.grip * (1 + 0.05 * (this.up.grip || 0));
+    for (const w of this.wheels) {
+      const spin0 = w.spin, sv = w.spin * w.r; surfV += Math.abs(sv) / nw;
+      if (thr) { const lim = thr > 0 ? 1 - sv / vtop : 1 + sv / (vtop * 0.35); if (lim > 0) { const f = Math.min(this.F, this.P / Math.max(3, Math.abs(sv))) * w.share * thr * Math.min(1, lim * 4); w.spin += f * w.r * dt / w.Iw; } }
+      else w.spin -= w.spin * 0.25 * dt;
+      // Find how far the strut must compress for the tyre to just touch.
+      const T = this.travel, bx = w.x - this.cx, by = w.y - this.cy; let s = Math.max(0, w.comp - 5 * dt), hx, hy, nx = 0, ny = 1, d = 0, hit = false, up = C;
+      for (let k = 0; k < 3; k++) {
+        const ly = by - T + s; hx = this.x + bx * C - ly * S; hy = this.y + bx * S + ly * C;
+        const c = this.circle(track, hx, hy, w.r); d = c.d; if (d <= 0) break; hit = true; nx = c.nx; ny = c.ny; up = -S * nx + C * ny;
+        if (up < 0.25) break; s += d / up; if (s > T) { s = T; const l2 = by; hx = this.x + bx * C - l2 * S; hy = this.y + bx * S + l2 * C; const c2 = this.circle(track, hx, hy, w.r); d = c2.d; if (d > 0) { nx = c2.nx; ny = c2.ny; } break; } d = 0;
+      }
+      w.comp = s; w.hit = hit; w.N = 0; w.slip = 0; w.hx = hx; w.hy = hy;
+      if (hit) {
+        hits++; const px = hx - nx * w.r, py = hy - ny * w.r, rx = px - this.x, ry = py - this.y;
+        let vX = this.vx - this.w * ry, vY = this.vy + this.w * rx, vn = vX * nx + vY * ny; const rn = rx * ny - ry * nx, im = 1 / m + rn * rn / this.I;
+        let N = 0;
+        if (up >= 0.25) { N = Math.max(0, this.k * s + clamp(-vn / Math.max(0.5, up), -6, 14) * this.c) * dt; N = Math.min(N, m * 60 * dt); }
+        if (!w.was && -vn > 2) this.events.push({ t: 'touch', v: -vn, x: px, y: py });
+        if (d > 0.001) { const j = Math.max(0, (-vn * 1.05 + Math.min(4, d * 0.12 / dt)) / im); if (j > N) { if (-vn > 7) this.damage(w.p, -vn - 3.5, 0.5, px, py); N = j; } }
+        this.impulse(px, py, nx * N, ny * N);
+        // Friction
+        const tx = ny, ty = -nx; vX = this.vx - this.w * ry; vY = this.vy + this.w * rx; const vt = vX * tx + vY * ty, rt = rx * ty - ry * tx, imt = 1 / m + rt * rt / this.I;
+        const gm = (w.p.d.on && w.p.d.on[E.surf]) || 1, mu = w.p.d.grip * gm * gripK;
+        if (braking) { const lim = Math.min(mu * N, this.brakeF / nw * dt); const J = clamp(-vt / imt, -lim, lim); this.impulse(px, py, tx * J, ty * J); w.spin = vt / w.r * 0.25; w.slip = Math.abs(vt) > 2 ? vt * 0.5 : 0; }
+        else { const slip = vt - w.spin * w.r; const J = clamp(-slip / (imt + w.r * w.r / w.Iw), -mu * N, mu * N); this.impulse(px, py, tx * J, ty * J); w.spin -= J * w.r / w.Iw; w.slip = vt - w.spin * w.r; const roll = (E.surf === 'sand' || E.surf === 'mud' ? 0.03 : 0.012) * N; const jr = clamp(-vt / imt, -roll, roll); this.impulse(px, py, tx * jr, ty * jr); }
+        w.N = N / dt; w.px = px; w.py = py; w.nx = nx; w.ny = ny; if (Math.abs(w.slip) > Math.abs(maxSlip)) maxSlip = w.slip;
+      } else { if (braking) w.spin -= w.spin * Math.min(1, 9 * dt); }
+      w.was = hit; if (!hit) this.w -= -w.Iw * (w.spin - spin0) / this.I * 0.35;
+      w.ang += w.spin * dt;
+    }
+    this.skid = maxSlip;
+    // Air control
+    const airborne = hits === 0; const ctl = (gas ? 1 : 0) - (brake ? 1 : 0);
+    if (airborne) { const al = clamp(3300 / this.I * 1.9, 3.2, 8) * (1 + 0.55 * this.gyros); if (ctl) this.w += ctl * al * dt; this.w -= this.w * (ctl ? 0.55 : 1.5 + this.gyros) * dt; const mx = 7 + this.gyros; this.w = clamp(this.w, -mx, mx); }
+    // Bodywork contacts
+    let scrape = 0;
+    if (this.y - this.R < Math.max(track.h(this.x), track.h(this.x - this.R), track.h(this.x + this.R)) + 0.1) {
+      const c2 = Math.cos(this.a), s2 = Math.sin(this.a);
+      for (const q of this.pts) { const dx = q.x - this.cx, dy = q.y - this.cy, rx = dx * c2 - dy * s2, ry = dx * s2 + dy * c2, px = this.x + rx, py = this.y + ry; const pen0 = track.h(px) - py; if (pen0 <= 0) continue;
+        const sl = track.slope(px), l = 1 / Math.hypot(1, sl), nx = -sl * l, ny = l, pen = pen0 * l; const vX = this.vx - this.w * ry, vY = this.vy + this.w * rx, vn = vX * nx + vY * ny, rn = rx * ny - ry * nx, im = 1 / m + rn * rn / this.I;
+        const j = Math.max(0, (-vn * 1.12 + Math.min(3, pen * 0.1 / dt)) / im); if (j <= 0) continue; this.impulse(px, py, nx * j, ny * j); scrape = Math.max(scrape, sp);
+        const tx = ny, ty = -nx, vt = (this.vx - this.w * ry) * tx + (this.vy + this.w * rx) * ty, rt = rx * ty - ry * tx, jt = clamp(-vt / (1 / m + rt * rt / this.I), -0.42 * j, 0.42 * j); this.impulse(px, py, tx * jt, ty * jt);
+        if (-vn > 4.6) { this.damage(q.p, -vn, 1, px, py); if (this._dirty) break; } }
+      if (this.head && !this.dead) { const [px, py] = this.toWorld(this.head.x, this.head.y), pen = track.h(px) - py; if (pen > 0) { this.headHit = true; this.events.push({ t: 'head', x: px, y: py }); this.kill('head'); } }
+    }
+    this.scrape = scrape; this.contact = scrape > 0;
+    // Integrate
+    this.x += this.vx * dt; this.y += this.vy * dt; this.a += this.w * dt;
+    if (this._dirty) { this._dirty = false; this.rebuild(); }
+    // Timers
+    if (hits || scrape) { if (this.air > 0.25) this.events.push({ t: 'land', air: this.air, hits, n: this.wheels.length }); this.air = 0; this.ground = 0.12; } else { this.air += dt; this.ground = Math.max(0, this.ground - dt); }
+    this.hits = hits; this.throttle += ((Math.abs(thr)) - this.throttle) * Math.min(1, 10 * dt); this.rpm += (Math.min(1, surfV / vtop * 1.5) - this.rpm) * Math.min(1, 9 * dt);
+    if (!this.opts.freeFuel && !this.dead) this.fuel = Math.max(0, this.fuel - (0.4 + Math.abs(thr) * this.burn * 1.6) * dt);
+  }
+  circle(track, x, y, r) { // deepest contact between a disc and the ground
+    let best = 1e9, bx = 0, by = 0; const top = Math.max(track.h(x - r), track.h(x), track.h(x + r)); if (y - r > top + 0.15) return { d: -1, nx: 0, ny: 1 };
+    for (let i = -4; i <= 4; i++) { const px = x + r * i * 0.25, py = track.h(px), dx = x - px, dy = y - py, q = dx * dx + dy * dy; if (q < best) { best = q; bx = px; by = py; } }
+    let sl = track.slope(bx), l = 1 / Math.hypot(1, sl); const dist = ((x - bx) * -sl + (y - by)) * l; return { d: r - dist, nx: -sl * l, ny: l };
+  }
+  damage(p, v, k, x, y) {
+    this.events.push({ t: 'hit', v, x, y }); if (this.opts.tough || !p.alive) return;
+    p.hp -= Math.pow(Math.max(0, v - 4), 1.55) * 7 * k; if (p.hp <= 0) this.breakPart(p, x, y);
+  }
+  breakPart(p, x, y) {
+    if (!p.alive) return; if (p === this.cab) { if (!this.dead) this.kill('cab'); return; }
+    const lose = [p]; p.alive = false; const A = this.parts.filter(q => q.alive), ok = connectedToCab(A); A.forEach((q, i) => { if (!ok.has(i)) { q.alive = false; lose.push(q); } });
+    for (const q of lose) { const w = this.wheels.find(w => w.p === q); const [wx, wy] = w && w.hx !== undefined ? [w.hx, w.hy] : this.toWorld(q.x + q.w / 2, q.y + q.h / 2); this.events.push({ t: 'break', p: q, x: wx, y: wy, a: this.a, vx: this.vx - this.w * (wy - this.y), vy: this.vy + this.w * (wx - this.x), w: this.w }); }
+    this._dirty = true;
+  }
+  kill(why) { if (this.opts.tough || this.dead) return; this.dead = true; this.events.push({ t: 'crash', why }); }
+}
+
+/** Simple driver used by the rival and the title screen. */
+export function drive(car, track, st) {
+  const look = car.x + 1 + car.vx * 0.35, target = Math.atan(track.slope(car.air > 0.1 ? look + 2 : car.x + 0.8)); let e = car.a - target; e = Math.atan2(Math.sin(e), Math.cos(e)) + car.w * 0.22;
+  const i = { gas: 1, brake: 0, nitro: false, jump: false };
+  if (car.air > 0.08) { i.gas = e < -0.18 ? 1 : 0; i.brake = e > 0.18 ? 1 : 0; }
+  else if (e > 0.62) i.gas = 0; else if (e > 0.42) i.gas = 0.5;
+  if (car.vx > (st.vmax || 21)) i.gas = 0; if (car.vx < 5 && track.slope(car.x + 2) > 0.35 && Math.abs(e) < 0.4) i.nitro = true;
+  return i;
+}

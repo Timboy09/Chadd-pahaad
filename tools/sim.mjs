@@ -1,0 +1,9 @@
+// Headless balance check: node tools/sim.mjs  (AI drives every preset over every stage)
+import { STAGES, Track } from '../js/stages.js'; import { PRESETS } from '../js/parts.js'; import { Car, drive, analyse, DT } from '../js/physics.js';
+const lv = +(process.argv[2] || 0), up = { engine: lv, grip: lv, susp: lv, fuel: lv, armour: lv };
+for (const s of STAGES) { const t = new Track(s); let ms = 0; for (let x = 0; x < s.len; x += .5) ms = Math.max(ms, Math.abs(t.slope(x))); console.log(`\n${s.name} len ${s.len} rise ${(t.top - t.base).toFixed(0)}m maxslope ${ms.toFixed(2)} kicks ${t.kicks.length} bridges ${t.bridges.length} coins ${t.pickups.filter(p => p.k === 'coin').length} fuel ${t.pickups.filter(p => p.k === 'fuel').length}`);
+  for (const k in PRESETS) { const c = new Car(PRESETS[k].parts, up, {}, s); c.place(t, 0); let T = 0, broke = 0, top = 0, why = '', still = 0, stop = 0, air = 0, bad = false;
+    while (T < 240) { c.step(t, drive(c, t, {})); T += DT; top = Math.max(top, c.vx); air = Math.max(air, c.air); for (const e of c.events) { if (e.t === 'break') broke++; if (e.t === 'crash') why = 'crash:' + e.why; } c.events.length = 0; if (!isFinite(c.x + c.y + c.a)) { bad = true; break; }
+      for (const p of t.pickups) if (p.k === 'fuel' && Math.abs(p.x - c.x) < 1.5) c.fuel = Math.min(c.fuelMax, c.fuel + 40); if (t.stops[stop] < c.x) { stop++; c.fuel = c.fuelMax; }
+      if (Math.abs(c.vx) < .3) still += DT; else still = 0; if (why || still > 5 || c.x > s.len) break; }
+    const a = analyse(PRESETS[k].parts); console.log(`${k.padEnd(8)} m${a.mass} climb${a.climb.toFixed(2)} f${a.front.toFixed(2)} | x ${c.x.toFixed(0)} t ${T.toFixed(0)}s top ${top.toFixed(0)} air ${air.toFixed(1)} broke ${broke} fuel ${c.fuel.toFixed(0)}/${c.fuelMax.toFixed(0)} ${bad ? 'NAN' : ''} ${c.x > s.len ? 'SUMMIT' : why || (still > 5 ? 'stuck' : 'time')}`); } }
