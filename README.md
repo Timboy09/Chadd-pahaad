@@ -29,6 +29,8 @@ Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android wi
 |---|---|
 | `js/parts.js` | Part stats, prices, ready-made builds, upgrade costs |
 | `js/stages.js` | Stage length, gravity, grip, hills, rivals |
+| `js/economy.js` | What a run pays, medals, jobs, paint prices, the next goal |
+| `js/livery.js` | Paint schemes, drawn to one texture laid over every panel |
 | `js/physics.js` | Suspension, tyres, damage, air control. No rendering, runs in Node |
 | `js/feel.js` | Input, vibration patterns (`SHOT`, `GRAIN`), synthesised sound |
 | `js/world.js` | Colours and light per stage (`LOOK`), ground shader, river, streaming |
@@ -46,12 +48,19 @@ Bump `V` in `sw.js` with every release so installed copies update.
 
 ## Checks
 - `npm run sim -- 5`: an AI drives every ready-made build up every stage at upgrade level 5.
+- `node tools/economy.mjs 0.5`: plays the whole economy from an empty purse with the real physics, at a given skill (0 to 1), and reports how long everything takes and where the money comes from. Run it after changing a price, a payout or a hill.
+- `node tools/money.cjs`: payouts, unlocks, paint shop, repairs and old saves, in the running game.
 - `node tools/app.cjs`: runs the files inside the built APK against a stand-in for the Android side.
 - `node tools/play.cjs` and `node tools/check.cjs out.png '{"stage":"snow","t":12}'`: browser tests and screenshots. They need Playwright and the game served on port 8123.
 
 - `node tools/bench.cjs meadow auto chase`: script time per frame with the processor slowed 6x, draw calls, and pixel cost on a software renderer. Compare before and after a change.
 
+## Economy
+Money comes in from coins, distance, new ground, tricks, medals, jobs and a doubled first run each day; it goes out to five upgrades with ten levels, parts, stages and paint. Each upgrade level costs 1.75 times the one before. The targets to keep: something to buy on most runs, a first summit inside half an hour, and about 3 to 4 hours to complete a vehicle for an average player.
+
+Damage: knocks below `SAFE` (6.5 m/s into the ground) cost nothing. Cabs, bodies and wheels bend before they come off, and every chai stop fits lost parts back on.
+
 ## Speed
-High uses `js/world.js` with full lighting, shadows and bloom. Low and Mid use `js/swift.js`. What to keep true there: one draw per kind of thing, no shader that changes while driving, nothing that allocates per frame, and no page writes except where a number changed. Settings, Frame counter shows frames per second, script time, resolution and the current step.
+High uses `js/world.js` with full lighting, shadows and bloom. Low and Mid use `js/swift.js`. What to keep true there: one draw per kind of thing, no shader that changes while driving, the canvas never resized after a frame is drawn, motion stepped by the steady beat in `even()`, nothing that allocates per frame, and no page writes except where a number changed. Settings, Frame counter shows frames per second, script time, resolution and the current step.
 
 Three.js is MIT licensed; Teko, Mukta, Baloo 2 and Shrikhand use the SIL Open Font License. Licence texts sit beside the files.

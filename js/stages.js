@@ -1,16 +1,22 @@
 // Stage definitions and the 1-D height profile the physics runs on. No rendering in here.
 export const STAGES = [
   { id: 'meadow', name: 'Kullu Meadow', blurb: 'Gentle deodar hills. Learn to land.', price: 0, len: 1200, seed: 11,
-    g: 12, air: 1, surf: 'grass', grip: 1.0, amp: 1.0, smax: 0.72, climb: 0.05, rough: 0.5, kick: 2.1, coin: 10, rival: 'jeep', rivalName: 'Bunty' },
+    g: 12, air: 1, surf: 'grass', grip: 1.0, amp: 1.0, smax: 0.72, climb: 0.05, rough: 0.5, kick: 2.1, coin: 10, gap: 150, rival: 'jeep', rivalName: 'Bunty' },
   { id: 'desert', name: 'Thar Dunes', blurb: 'Long rollers and loose sand. Carry speed.', price: 1500, len: 1500, seed: 29,
-    g: 12, air: 1, surf: 'sand', grip: 0.72, amp: 1.5, smax: 0.74, climb: 0.03, rough: 0.12, kick: 2.6, coin: 14, rival: 'buggy', rivalName: 'Colonel Oont' },
+    g: 12, air: 1, surf: 'sand', grip: 0.76, amp: 1.38, smax: 0.68, climb: 0.03, rough: 0.12, kick: 2.6, coin: 14, gap: 175, rival: 'buggy', rivalName: 'Colonel Oont' },
   { id: 'ghat', name: 'Monsoon Ghat', blurb: 'Rain, mud and rope bridges over the gorge.', price: 4000, len: 1600, seed: 43,
-    g: 12, air: 1, surf: 'mud', grip: 0.82, amp: 1.35, smax: 0.85, climb: 0.09, rough: 0.8, kick: 2.6, coin: 18, rival: 'truck', rivalName: 'Highway Raja' },
+    g: 12, air: 1, surf: 'mud', grip: 0.82, amp: 1.35, smax: 0.85, climb: 0.09, rough: 0.8, kick: 2.6, coin: 18, gap: 190, rival: 'truck', rivalName: 'Highway Raja' },
   { id: 'snow', name: 'Rohtang Snow', blurb: 'Ice, thin air and steep walls.', price: 8000, len: 1700, seed: 61,
-    g: 12, air: 0.8, surf: 'snow', grip: 0.64, amp: 1.5, smax: 0.68, climb: 0.1, rough: 0.35, kick: 3, coin: 25, rival: 'monster', rivalName: 'The Yeti' },
+    g: 12, air: 0.8, surf: 'snow', grip: 0.64, amp: 1.5, smax: 0.68, climb: 0.1, rough: 0.35, kick: 3, coin: 25, gap: 205, rival: 'monster', rivalName: 'The Yeti' },
   { id: 'moon', name: 'Shiv Shakti Point', blurb: 'Low gravity, no air. Wings and balloons do nothing here.', price: 14000, len: 1500, seed: 83,
-    g: 3.4, air: 0, surf: 'dust', grip: 1.0, amp: 1.7, smax: 0.8, climb: 0.05, rough: 0.35, kick: 3.4, coin: 35, rival: 'monster', rivalName: 'Rover Pragya' },
+    g: 3.4, air: 0, surf: 'dust', grip: 1.0, amp: 1.7, smax: 0.8, climb: 0.05, rough: 0.35, kick: 3.4, coin: 35, gap: 215, rival: 'monster', rivalName: 'Rover Pragya' },
 ];
+
+/* Every stage has three ascents. A higher one is longer, steeper and drier, and pays better. Same look, new hill. */
+export const ASCENTS = ['I', 'II', 'III'];
+export function ascent(st, t = 0) { return { ...st, tier: t, key: st.id + t, len: st.len + t * 200, seed: st.seed + t * 101, amp: st.amp * (1 + 0.08 * t), smax: st.smax * (1 + 0.07 * t), climb: st.climb + 0.02 * t, kick: st.kick * (1 + 0.1 * t), gap: st.gap * (1 + 0.14 * t), coin: Math.round(st.coin * (1 + 0.5 * t)), pace: 14.5 + STAGES.findIndex(s => s.id === st.id) * 0.4 + t * 1.6 }; }
+/** How much of a tank a fuel can and a chai stop give back. */
+export const REFILL = { can: 0.34, stop: 0.55 };
 
 export function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash = (i, s) => { let h = Math.imul(i | 0, 374761393) + Math.imul(s | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -81,7 +87,7 @@ export class Track {
       if (kick) { for (let i = 0; i < 7; i++) { const t = i / 6; P.push({ k: 'coin', x: kick + 1.5 + t * 13, y: this.h(kick) + 1.5 + 2.6 * 4 * t * (1 - t) * 0.6 - t * 1.4 }); } x = kick + 26; }
       else { const n = 4 + (R() * 4 | 0), lift = R() < 0.3 ? 1.4 : 0; for (let i = 0; i < n; i++) { const px = x + i * 1.7; P.push({ k: 'coin', x: px, y: this.h(px) + 1.1 + lift }); } x += n * 1.7 + 12 + R() * 16; }
     }
-    for (let f = 110; f < L - 40; f += 95 + (f / L) * 45) if (!this.stops.some(s => Math.abs(s - f) < 40)) P.push({ k: 'fuel', x: f, y: this.h(f) + 1 });
+    const G = this.stage.gap || 130; for (let f = 110; f < L - 40; f += G * (0.85 + (f / L) * 0.45)) if (!this.stops.some(s => Math.abs(s - f) < 40)) P.push({ k: 'fuel', x: f, y: this.h(f) + 1 });
     for (let f = 160; f < L - 40; f += 170) P.push({ k: 'nitro', x: f + 21, y: this.h(f + 21) + 1.3 });
     for (const p of P) { const m = this.h(p.x) + 0.8; if (p.y < m) p.y = m; }
     P.sort((a, b) => a.x - b.x); P.forEach((p, i) => { p.i = i; p.got = false; });

@@ -28,7 +28,7 @@ export class Garage {
   }
   /** Workshop light for the shared vehicle shader. The world sets its own again on the next drive. */
   light() { studio.on.value = 1; U.sun.value.set(1.9, 1.78, 1.6); U.sunDir.value.set(-0.38, 0.72, 0.58).normalize(); U.sky.value.set(0.4, 0.46, 0.52); U.gnd.value.set(0.1, 0.1, 0.11); U.hor.value.set(0.5, 0.5, 0.5); U.zen.value.set(0.12, 0.15, 0.18); this.view.dirt.value = 0; }
-  paint(c) { this.view.paint.color.set(c); }
+  paint(c, l) { this.view.paint.color.set(c); if (l) this.view.livery?.(l, c); }
   load(parts) { this.parts = parts.map(p => ({ ...p })); this.sel = -1; this.rebuild(); }
   push() { this.hist.push(JSON.stringify(this.parts)); if (this.hist.length > 60) this.hist.shift(); }
   undo() { const h = this.hist.pop(); if (!h) return false; this.parts = JSON.parse(h); this.sel = -1; this.rebuild(); return true; }

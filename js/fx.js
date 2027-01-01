@@ -34,6 +34,16 @@ export class Weather {
   update(cam) { if (this.m) this.c.value.set(cam.position.x, cam.position.y, cam.position.z - 10); }
 }
 
+/** Air rushing past at speed. One draw of thin lines near the lens; switched off entirely below the speed where it shows. */
+export class Rush {
+  constructor(scene, n = 26) {
+    const g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('sd', new T.InstancedBufferAttribute(new Float32Array(n * 4).map(Math.random), 4)); g.instanceCount = n;
+    const sd = attribute('sd', 'vec4'), o = this.o = uniform(new T.Vector3()), k = this.k = uniform(0), run = this.run = uniform(0), box = vec3(26, 9, 9), p = mod(vec3(sd.x.mul(26).sub(run.mul(sd.w.mul(0.5).add(0.75))), sd.y.mul(9), sd.z.mul(9)), box).sub(box.mul(0.5)).add(o), m = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }); m.fog = false;
+    const at = cameraViewMatrix.mul(vec4(p.x.add(positionGeometry.x.mul(k.mul(2.6).add(0.6))), p.y, p.z, 1)); m.vertexNode = cameraProjectionMatrix.mul(vec4(at.x, at.y.add(positionGeometry.y.mul(at.z.negate().mul(0.0042))), at.zw)); m.colorNode = vec3(1, 0.98, 0.92); m.opacityNode = smoothstep(0, 0.5, uv().x).mul(smoothstep(1, 0.75, uv().x)).mul(k).mul(varying(sd.w).mul(0.5).add(0.4)).mul(0.8); const M = this.m = new T.Mesh(g, m); M.frustumCulled = false; M.renderOrder = 41; M.visible = false; scene.add(M);
+  }
+  update(dt, x, y, v, boost) { const k = this.k.value += (Math.max(0, Math.min(1, (v - 17) / 9 + boost * 0.5)) - this.k.value) * Math.min(1, dt * 4); this.run.value = (this.run.value + v * dt * 0.9) % 2600; this.m.visible = k > 0.03; this.o.value.set(x + 2, y + 1.6, 0.4); }
+}
+
 /** Torn-off parts tumbling down the hill. */
 export class Debris {
   constructor(scene) { this.scene = scene; this.l = []; }

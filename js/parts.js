@@ -7,6 +7,7 @@ export const PARTS = {
   // --- cabins (exactly one)
   cab_jeep:   { cat: 'cab', name: 'Jeep cab', w: 2, h: 2, mass: 130, hp: 150, price: 0, fuel: 30, head: [0.42, 1.12], info: 'Light and open-topped. Fit a roll cage, or your head takes the hit.' },
   cab_rick:   { cat: 'cab', name: 'Rickshaw cab', w: 2, h: 2, mass: 75, hp: 100, price: 1200, fuel: 25, head: [0.5, 0.78], info: 'Featherweight, with a roof. Flips fast, breaks fast.' },
+  cab_taxi:   { cat: 'cab', name: 'Kaali-Peeli cab', w: 2, h: 2, mass: 145, hp: 210, price: 2000, fuel: 40, head: [0.45, 0.72], info: 'The black and yellow taxi. Steel roof, room for your head.' },
   cab_truck:  { cat: 'cab', name: 'Truck cab', w: 2, h: 2, mass: 250, hp: 420, price: 3000, fuel: 60, head: [0.5, 0.75], info: 'Steel box with a big tank. Survives almost any roof landing.' },
   // --- body
   beam:       { cat: 'body', name: 'Frame', w: 1, h: 1, mass: 16, hp: 70, price: 0, info: 'The lightest way to join things together.' },
@@ -15,6 +16,8 @@ export const PARTS = {
   tray:       { cat: 'body', name: 'Truck bed', w: 2, h: 1, mass: 36, hp: 100, price: 0, info: 'Horn OK Please.' },
   bumper:     { cat: 'body', name: 'Bull bar', w: 1, h: 1, mass: 45, hp: 320, price: 400, info: 'Put it wherever you keep hitting the hill.' },
   cage:       { cat: 'body', name: 'Roll cage', w: 2, h: 1, mass: 26, hp: 200, price: 500, info: 'Mount above an open cab to save your head.' },
+  nose:       { cat: 'body', name: 'Sloped nose', w: 1, h: 1, mass: 20, hp: 140, price: 250, info: 'A wedge for the front. Slides over ledges that stop a flat panel.' },
+  stepney:    { cat: 'body', name: 'Stepney', w: 1, h: 1, mass: 28, hp: 260, price: 350, info: 'A spare wheel bolted on. Rubber takes knocks better than steel.' },
   ballast:    { cat: 'body', name: 'Stone ballast', w: 1, h: 1, mass: 190, hp: 300, price: 300, info: 'Dead weight. Low and forward, it stops wheelies.' },
   // --- engines
   e_petrol:   { cat: 'engine', name: 'Petrol engine', w: 2, h: 1, mass: 105, hp: 130, price: 0, F: 5600, P: 66e3, burn: 1.5, voice: 'petrol', info: 'Dependable all-rounder.' },
@@ -39,6 +42,7 @@ export const PARTS = {
   balloon:    { cat: 'gadget', name: 'Hot-air balloon', w: 1, h: 1, mass: 14, hp: 45, price: 2200, max: 2, info: 'Lifts part of your weight. Mount it high and you self-right.' },
   gyro:       { cat: 'gadget', name: 'Gyroscope', w: 1, h: 1, mass: 38, hp: 100, price: 1600, max: 2, info: 'Much stronger control in the air.' },
   magnet:     { cat: 'gadget', name: 'Coin magnet', w: 1, h: 1, mass: 20, hp: 70, price: 900, max: 1, info: 'Pulls coins in from 5 metres.' },
+  carrier:    { cat: 'gadget', name: 'Loaded carrier', w: 2, h: 1, mass: 95, hp: 120, price: 1800, max: 1, info: 'Luggage to deliver. Distance pays two and a half times as much, if you can carry it.' },
   dhol:       { cat: 'gadget', name: 'Dhol speaker', w: 1, h: 1, mass: 24, hp: 60, price: 1300, max: 1, info: 'Tricks pay 25% more. Louder music.' },
 };
 for (const id in PARTS) { PARTS[id].id = id; }
@@ -50,20 +54,21 @@ export const CATS = [
 const P = (id, c, r) => ({ id, c, r });
 export const PRESETS = {
   jeep: { name: 'Pahadi Jeep', parts: [P('beam3', 2, 1), P('beam3', 5, 1), P('tray', 2, 2), P('cab_jeep', 4, 2), P('e_petrol', 6, 2), P('rocket', 1, 2), P('tank', 1, 1), P('w_off', 2, 1), P('w_off', 7, 1)] },
-  buggy: { name: 'Dune Buggy', parts: [P('beam3', 3, 1), P('beam', 6, 1), P('beam', 2, 1), P('cab_jeep', 4, 2), P('cage', 4, 4), P('e_petrol', 2, 2), P('tank', 6, 2), P('rocket', 1, 1), P('w_off', 2, 1), P('w_off', 6, 1)] },
+  taxi: { name: 'Kaali-Peeli', paint: 0x17181c, parts: [P('beam3', 2, 1), P('beam3', 5, 1), P('panel', 3, 2), P('panel', 2, 2), P('cab_taxi', 4, 2), P('e_petrol', 6, 2), P('tank', 1, 1), P('rocket', 1, 2), P('w_off', 2, 1), P('w_off', 7, 1)] },
+  buggy: { name: 'Dune Buggy', parts: [P('beam3', 3, 1), P('beam', 6, 1), P('beam', 2, 1), P('cab_jeep', 4, 2), P('cage', 4, 4), P('nose', 6, 2), P('e_scoot', 3, 2), P('e_scoot', 3, 3), P('tank', 2, 2), P('rocket', 1, 1), P('stepney', 2, 3), P('w_off', 2, 1), P('w_off', 6, 1)] },
   truck: { name: 'Highway Raja', parts: [P('beam3', 1, 1), P('beam3', 4, 1), P('beam3', 7, 1), P('tray', 1, 2), P('tray', 3, 2), P('cab_truck', 5, 2), P('e_diesel', 7, 2), P('tank2', 1, 3), P('bumper', 9, 2), P('w_off', 2, 1), P('w_off', 4, 1), P('w_off', 8, 1)] },
-  auto: { name: 'Auto Rocket', parts: [P('beam3', 3, 1), P('panel', 6, 1), P('cab_rick', 4, 2), P('e_scoot', 3, 2), P('e_scoot', 3, 3), P('tank', 6, 2), P('rocket', 2, 1), P('w_small', 3, 1), P('w_small', 6, 1)] },
-  monster: { name: 'Yeti Crusher', parts: [P('beam3', 2, 2), P('beam3', 5, 2), P('tray', 2, 3), P('cab_jeep', 4, 3), P('cage', 4, 5), P('e_petrol', 6, 3), P('rocket', 1, 2), P('spring', 5, 1), P('tank', 8, 2), P('w_monster', 2, 2), P('w_monster', 7, 2)] },
+  auto: { name: 'Auto Rocket', parts: [P('beam3', 3, 1), P('panel', 6, 1), P('cab_rick', 4, 2), P('e_scoot', 3, 2), P('e_scoot', 3, 3), P('nose', 6, 2), P('tank', 2, 2), P('rocket', 2, 1), P('w_small', 3, 1), P('w_small', 6, 1)] },
+  monster: { name: 'Yeti Crusher', parts: [P('beam3', 2, 2), P('beam3', 5, 2), P('tray', 2, 3), P('cab_jeep', 4, 3), P('cage', 4, 5), P('e_petrol', 6, 3), P('rocket', 1, 2), P('spring', 5, 1), P('bumper', 8, 2), P('tank', 1, 3), P('w_monster', 2, 2), P('w_monster', 7, 2)] },
 };
 
 export const UPGRADES = {
-  engine: { name: 'Engine', info: '+7% pull and power', max: 8, base: 200 },
-  grip:   { name: 'Tyres', info: '+5% grip', max: 8, base: 160 },
-  susp:   { name: 'Suspension', info: 'Softer landings', max: 8, base: 160 },
-  fuel:   { name: 'Fuel', info: '+9% capacity', max: 8, base: 140 },
-  armour: { name: 'Armour', info: '+12% part strength', max: 8, base: 180 },
+  engine: { name: 'Engine', info: '+7% pull and power', max: 10, base: 450 },
+  grip:   { name: 'Tyres', info: '+5% grip', max: 10, base: 400 },
+  susp:   { name: 'Suspension', info: 'Softer landings', max: 10, base: 350 },
+  fuel:   { name: 'Fuel', info: '+9% capacity', max: 10, base: 300 },
+  armour: { name: 'Armour', info: '+12% part strength', max: 10, base: 400 },
 };
-export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.55, lvl) / 10) * 10;
+export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.75, lvl) / 10) * 10;
 
 export const isWheel = id => PARTS[id].cat === 'wheel';
 
