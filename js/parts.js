@@ -68,7 +68,7 @@ export const UPGRADES = {
   fuel:   { name: 'Fuel', info: '+9% capacity', max: 10, base: 300 },
   armour: { name: 'Armour', info: '+12% strength', max: 10, base: 400 },
 };
-export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.75, lvl) / 10) * 10;
+export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.9, lvl) / 10) * 10;
 
 export const isWheel = id => PARTS[id].cat === 'wheel';
 

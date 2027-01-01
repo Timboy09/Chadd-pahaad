@@ -21,19 +21,21 @@ Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android wi
 | Brake, reverse / lean forward in the air | left pedal | Left or A | LT |
 | Nitro | Nitro | Shift | X or RB |
 | Jump (needs a spring) | Jump | Space, Up or W | A |
-| Camera, pause, restart | top right | C, P, R | Y, Start, Back |
+| Pause (camera and restart are in there) | top right | P, or C and R directly | Start, or Y and Back |
 | Look around | turn the phone | | |
 
 ## Where things live
 | File | What to change there |
 |---|---|
 | `js/parts.js` | Part stats, prices, ready-made builds, upgrade costs |
-| `js/stages.js` | Stage length, gravity, grip, hills, rivals |
+| `js/stages.js` | The eleven places: length, gravity, grip, rivals, and the pieces each road is built from (`set`, `PIECE`) |
+| `js/looks.js` | Colours, light, plants and landmark mountains per place (`LOOK`) |
+| `js/map.js` | The map: one ridge with every place at its real altitude |
 | `js/economy.js` | What a run pays, medals, jobs, paint prices, the next goal |
 | `js/livery.js` | Paint schemes, drawn to one texture laid over every panel |
-| `js/physics.js` | Suspension, tyres, damage, air control. No rendering, runs in Node |
+| `js/physics.js` | Suspension, tyres, damage, air control, how weight changes through a jump (`Car.weight`), wind, water. No rendering, runs in Node |
 | `js/feel.js` | Input, vibration patterns (`SHOT`, `GRAIN`), synthesised sound |
-| `js/world.js` | Colours and light per stage (`LOOK`), ground shader, river, streaming |
+| `js/world.js` | Ground shader, rivers, fords, ice, peaks, streaming |
 | `js/swift.js`, `js/swiftcar.js` | The phone renderer (Low, Mid): the same stages and vehicles in about 30 draws |
 | `js/shade.js` | Light state, haze, relief and paving textures, caustics |
 | `js/flora.js`, `js/scenery.js` | Trees and leaves; houses, temples, forts, who stands where (`PLACES`) |
@@ -41,7 +43,7 @@ Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android wi
 | `js/gfx.js` | Renderer, film grade (`GRADE`), shared materials |
 | `js/carview.js` | 3D model of every part |
 | `js/garage.js`, `js/main.js` | Vehicle builder; game loop, scoring, screens, frame-rate governor (`STEPS`) |
-| `index.html`, `style.css` | Screens, icon set, logo; colours and type are the variables at the top of the stylesheet |
+| `index.html`, `style.css` | Screens, icon set, logo; colours and type are the variables at the top of the stylesheet. 1rem is a tenth of the design unit, so every screen scales as one. Yellow is the next thing to do, green is something you can afford, nothing else uses them |
 | `art/` | Pedals, coin, part icons, stage photos. Rendered by the game itself: `node tools/art.cjs` |
 
 Bump `V` in `sw.js` with every release so installed copies update.
@@ -56,7 +58,7 @@ Bump `V` in `sw.js` with every release so installed copies update.
 - `node tools/bench.cjs meadow auto chase`: script time per frame with the processor slowed 6x, draw calls, and pixel cost on a software renderer. Compare before and after a change.
 
 ## Economy
-Money comes in from coins, distance, new ground, tricks, medals, jobs and a doubled first run each day; it goes out to five upgrades with ten levels, parts, stages and paint. Each upgrade level costs 1.75 times the one before. The targets to keep: something to buy on most runs, a first summit inside half an hour, and about 3 to 4 hours to complete a vehicle for an average player.
+Money comes in from coins, distance, new ground, tricks, medals, jobs and a doubled first run each day; it goes out to five upgrades with ten levels, parts, stages and paint. Each upgrade level costs 1.9 times the one before. The targets to keep: something to buy on most runs, a first summit inside half an hour, and about 3 to 4 hours to complete a vehicle for an average player.
 
 Damage: knocks below `SAFE` (6.5 m/s into the ground) cost nothing. Cabs, bodies and wheels bend before they come off, and every chai stop fits lost parts back on.
 
