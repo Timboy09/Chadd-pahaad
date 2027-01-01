@@ -56,7 +56,7 @@ export class Haptics {
 }
 
 // ---- Sound (all synthesised) ---------------------------------------------------------
-const VOICE = { petrol: [46, 'sawtooth', 'square', 0.5, 900], scoot: [88, 'square', 'sawtooth', 0.5, 1500], diesel: [31, 'sawtooth', 'square', 0.5, 620], electric: [150, 'sine', 'triangle', 2.01, 2600], turbine: [210, 'sine', 'sawtooth', 1.5, 2400] };
+const VOICE = { bike: [64, 'sawtooth', 'square', 2.01, 2300],  petrol: [46, 'sawtooth', 'square', 0.5, 900], scoot: [88, 'square', 'sawtooth', 0.5, 1500], diesel: [31, 'sawtooth', 'square', 0.5, 620], electric: [150, 'sine', 'triangle', 2.01, 2600], turbine: [210, 'sine', 'sawtooth', 1.5, 2400] };
 export class Sound {
   constructor() { this.c = null; this.vol = 1; this.music = 0.6; this.loud = 1; this.step = 0; this.playing = false; }
   start() {

@@ -6,6 +6,8 @@ export const GRID_W = 11, GRID_H = 6;
 export const PARTS = {
   // --- cabins (exactly one)
   cab_jeep:   { cat: 'cab', name: 'Jeep cab', w: 2, h: 2, mass: 130, hp: 150, price: 0, fuel: 30, head: [0.42, 1.12], info: 'Light and open-topped. Fit a roll cage, or your head takes the hit.' },
+  // The bike is a frame, an engine, a tank and a rider in one. hull: what touches the ground. com: where its weight sits. nimble: how well the rider steers it in the air. helm: how much of a knock the helmet lets through.
+  cab_bike:   { cat: 'cab', name: 'Dirt bike', w: 4, h: 2, mass: 128, hp: 170, price: 0, fuel: 38, head: [1.04, 1.25], com: [1.04, 0.4], F: 2500, P: 30e3, burn: 0.8, voice: 'bike', nimble: 1.25, helm: 0.8, hull: [[0.02, 0.6], [0.72, -0.04], [1.25, -0.04], [1.62, 0.84], [1.98, 0.5]], info: 'Engine, tank and rider in one. Hang a wheel at each end. Hold gas to ride the wheelie.' },
   cab_rick:   { cat: 'cab', name: 'Rickshaw cab', w: 2, h: 2, mass: 75, hp: 100, price: 1200, fuel: 25, head: [0.5, 0.78], info: 'Featherweight, with a roof. Flips fast, breaks fast.' },
   cab_taxi:   { cat: 'cab', name: 'Kaali-Peeli cab', w: 2, h: 2, mass: 145, hp: 210, price: 2000, fuel: 40, head: [0.45, 0.72], info: 'The black and yellow taxi. Steel roof, room for your head.' },
   cab_truck:  { cat: 'cab', name: 'Truck cab', w: 2, h: 2, mass: 250, hp: 420, price: 3000, fuel: 60, head: [0.5, 0.75], info: 'Steel box with a big tank. Survives almost any roof landing.' },
@@ -30,6 +32,7 @@ export const PARTS = {
   tank2:      { cat: 'fuel', name: 'Tanker drum', w: 2, h: 1, mass: 80, hp: 110, price: 900, fuel: 115, info: '+115 fuel, and heavy with it.' },
   // --- wheels (hang under a solid part)
   w_small:    { cat: 'wheel', name: 'Scooter wheel', r: 0.3, mass: 16, hp: 110, price: 0, grip: 0.98, w: 1, h: 1, info: 'Light and quick to spin up. Catches on bumps.' },
+  w_bike:     { cat: 'wheel', name: 'Knobby wheel', r: 0.4, mass: 11, hp: 150, price: 0, grip: 1.1, on: { snow: 1.3 }, w: 1, h: 1, info: 'One wheel in line, not a pair. Made for the dirt bike, and its knobs bite into snow.' },
   w_off:      { cat: 'wheel', name: 'Off-road wheel', r: 0.42, mass: 30, hp: 190, price: 0, grip: 1.12, w: 1, h: 1, info: 'Good grip on grass, rock and mud.' },
   w_monster:  { cat: 'wheel', name: 'Monster wheel', r: 0.66, mass: 70, hp: 360, price: 2000, grip: 1.25, w: 1, h: 1, info: 'Rolls over anything. Raises your centre of mass.' },
   w_paddle:   { cat: 'wheel', name: 'Paddle wheel', r: 0.46, mass: 36, hp: 190, price: 1400, grip: 0.95, on: { sand: 1.7, mud: 1.35 }, w: 1, h: 1, info: 'Digs into sand and mud.' },
@@ -54,6 +57,7 @@ export const CATS = [
 const P = (id, c, r) => ({ id, c, r });
 export const PRESETS = {
   jeep: { name: 'Pahadi Jeep', parts: [P('beam3', 2, 1), P('beam3', 5, 1), P('tray', 2, 2), P('cab_jeep', 4, 2), P('e_petrol', 6, 2), P('rocket', 1, 2), P('tank', 1, 1), P('w_off', 2, 1), P('w_off', 7, 1)] },
+  bike: { name: 'Dirt Bike', parts: [P('cab_bike', 4, 1), P('rocket', 3, 2), P('w_bike', 4, 1), P('w_bike', 7, 1)] },
   taxi: { name: 'Kaali-Peeli', paint: 0x17181c, parts: [P('beam3', 2, 1), P('beam3', 5, 1), P('panel', 3, 2), P('panel', 2, 2), P('cab_taxi', 4, 2), P('e_petrol', 6, 2), P('tank', 1, 1), P('rocket', 1, 2), P('w_off', 2, 1), P('w_off', 7, 1)] },
   buggy: { name: 'Dune Buggy', parts: [P('beam3', 3, 1), P('beam', 6, 1), P('beam', 2, 1), P('cab_jeep', 4, 2), P('cage', 4, 4), P('nose', 6, 2), P('e_scoot', 3, 2), P('e_scoot', 3, 3), P('tank', 2, 2), P('rocket', 1, 1), P('stepney', 2, 3), P('w_off', 2, 1), P('w_off', 6, 1)] },
   truck: { name: 'Highway Raja', parts: [P('beam3', 1, 1), P('beam3', 4, 1), P('beam3', 7, 1), P('tray', 1, 2), P('tray', 3, 2), P('cab_truck', 5, 2), P('e_diesel', 7, 2), P('tank2', 1, 3), P('bumper', 9, 2), P('w_off', 2, 1), P('w_off', 4, 1), P('w_off', 8, 1)] },
@@ -70,6 +74,8 @@ export const UPGRADES = {
 };
 export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.9, lvl) / 10) * 10;
 
+/** Is this build a bike? */
+export const isBike = parts => parts.some(p => p.id === 'cab_bike');
 export const isWheel = id => PARTS[id].cat === 'wheel';
 
 /** Which grid cells are solid, as a Map "c,r" -> index into parts. */

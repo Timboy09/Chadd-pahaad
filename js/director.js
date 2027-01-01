@@ -21,7 +21,7 @@ export class Tilt {
 
 /* Every shot returns where the camera sits, what it looks at, and its lens. s.t = seconds into the shot. */
 const SHOT = {
-  side(s) { const z = (s.port ? 27 : 11.4) + s.sp * 0.17 + s.gh * 0.75, x = s.x + (s.port ? 1.1 + s.L * 0.3 : 2.7 + s.L); return [x, s.y + 1.9 + z * 0.035 - s.gh * 0.2, z, x + 0.25, s.y + (s.port ? 0.2 : 1.2) - s.gh * 0.32, 0, 42]; },
+  side(s) { const z = (s.port ? 27 : 11.4) * (s.zm || 1) + s.sp * 0.17 + s.gh * 0.75, x = s.x + (s.port ? 1.1 + s.L * 0.3 : 2.7 + s.L); return [x, s.y + 1.9 + z * 0.035 - s.gh * 0.2, z, x + 0.25, s.y + (s.port ? 0.2 : 1.2) - s.gh * 0.32, 0, 42]; },
   chase(s) { const sl = s.sl * 0.5, x = s.x - (s.port ? 9 : 6.7) - s.sp * 0.06 - s.gh * 0.3; return [x, s.y + 2.7 - sl * 5, 3.7, s.x + 6, s.y + 0.5 + sl * 5, -0.8, 50]; },
   // director's shots: all of them keep the road ahead in frame
   quarter(s) { const z = (s.port ? 17 : 7.6) + s.gh * 0.6; return [s.x - 5.4 + Math.sin(s.t * 0.3) * 1.2, s.y + 1.5 + s.gh * 0.2, z, s.x + (s.port ? 0.8 : 2.2) + s.L * 0.5, s.y + 0.75, -0.5, 46]; },
@@ -56,7 +56,7 @@ export class Director {
   }
   update(dt, G, mode, tt, W, H, snap) {
     const c = G.car, tr = G.tr, cm = gfx.camera, home = mode === 'cinema' ? 'quarter' : mode, slow = this.choose(dt, G, mode); this.t += dt; this.b = Math.min(1, this.b + dt / this.bd);
-    this.sy = snap || this.fresh ? c.Y : this.sy + (c.Y - this.sy) * Math.min(1, dt * 9); this.L += (clamp(c.vx * 0.16, -1, 4) - this.L) * Math.min(1, dt * 1.6); const s = { x: c.X, y: this.sy, g: tr.h(c.X), gh: Math.max(0, c.Y - tr.h(c.X) - 1), sp: clamp(c.vx, 0, 30), sl: tr.slope(c.X + 3), L: this.L, t: this.t, x0: this.x0, port: H > W, home, gAt: x => tr.h(x) };
+    this.sy = snap || this.fresh ? c.Y : this.sy + (c.Y - this.sy) * Math.min(1, dt * 9); this.L += (clamp(c.vx * 0.16, -1, 4) - this.L) * Math.min(1, dt * 1.6); const s = { x: c.X, y: this.sy, g: tr.h(c.X), gh: Math.max(0, c.Y - tr.h(c.X) - 1), sp: clamp(c.vx, 0, 30), sl: tr.slope(c.X + 3), zm: c.nimble ? 0.84 : 1, L: this.L, t: this.t, x0: this.x0, port: H > W, home, gAt: x => tr.h(x) };
     const dx = this.fresh || snap ? 0 : c.X - this.cx, V = this.v, rel = this.name !== 'flyby'; this.cx = c.X; if (rel) { V[0] += dx; V[3] += dx; this.from[0] += dx; this.from[3] += dx; } // carried along with the car: only the framing is eased, never the travel
     let q = SHOT[this.name](s); if (this.b < 1) { const k = sm(this.b); q = q.map((v, i) => lerp(this.from[i], v, k)); }
     if (snap || this.fresh || !rel || this.b < 1) q.forEach((v, i) => V[i] = v); else { const kx = Math.min(1, dt * 9), ky = Math.min(1, dt * 8), kz = Math.min(1, dt * 3.4); V[0] += (q[0] - V[0]) * kx; V[1] += (q[1] - V[1]) * ky; V[2] += (q[2] - V[2]) * kz; V[3] += (q[3] - V[3]) * kx; V[4] += (q[4] - V[4]) * ky; V[5] += (q[5] - V[5]) * kz; V[6] += (q[6] - V[6]) * Math.min(1, dt * 4); } this.fresh = false;

@@ -12,14 +12,14 @@ const SAFE = 6.5; // m/s into the ground that any part shrugs off
 export function analyse(parts, up = {}, tune = {}) {
   let m = 0, mx = 0, my = 0, F = 0, P = 0, fuel = 0, burn = 0; const wheels = [];
   for (const p of parts) { const d = PARTS[p.id]; const w = d.w * CS, h = d.h * CS;
-    const cx = p.c * CS + w / 2, cy = isWheel(p.id) ? p.r * CS - 0.2 : p.r * CS + h / 2;
+    const cx = p.c * CS + (d.com ? d.com[0] : w / 2), cy = isWheel(p.id) ? p.r * CS - 0.2 : p.r * CS + (d.com ? d.com[1] : h / 2);
     m += d.mass; mx += d.mass * cx; my += d.mass * cy; F += d.F || 0; P += d.P || 0; fuel += d.fuel || 0; burn += d.burn || 0; if (isWheel(p.id)) wheels.push({ x: cx, d }); }
   const e = 1 + 0.07 * (up.engine || 0), gear = tune.gear ?? 1; F *= e / gear; P *= e; fuel *= 1 + 0.09 * (up.fuel || 0);
   const xs = wheels.map(w => w.x), cx = m ? mx / m : 0, a = Math.min(...xs), b = Math.max(...xs);
   const ok = connectedToCab(parts), loose = parts.map((_, i) => i).filter(i => !ok.has(i));
   const issues = [];
   if (!parts.some(p => PARTS[p.id].cat === 'cab')) issues.push('Add a cabin for the driver');
-  if (!parts.some(p => PARTS[p.id].cat === 'engine')) issues.push('Add an engine');
+  if (!F) issues.push('Add an engine');
   if (wheels.length < 2) issues.push('Add at least two wheels');
   if (loose.length && !issues.some(i => i.includes('cabin'))) issues.push(`${loose.length} part${loose.length > 1 ? 's are' : ' is'} not attached to the cabin`);
   const drag = 1.1; const vmax = Math.min(33 * gear, Math.cbrt(P / drag) || 0);
@@ -41,7 +41,7 @@ export class Car {
   rebuild(first) {
     const ocx = this.cx, ocy = this.cy; let m = 0, mx = 0, my = 0;
     const A = this.parts.filter(p => p.alive);
-    const c = p => p.d.cat === 'wheel' ? [p.x + CS / 2, p.y - 0.25] : [p.x + p.w / 2, p.y + p.h / 2];
+    const c = p => p.d.cat === 'wheel' ? [p.x + CS / 2, p.y - 0.25] : p.d.com ? [p.x + p.d.com[0], p.y + p.d.com[1]] : [p.x + p.w / 2, p.y + p.h / 2];
     for (const p of A) { const [x, y] = c(p); m += p.d.mass; mx += x * p.d.mass; my += y * p.d.mass; }
     this.cx = mx / m; this.cy = my / m; let I = 0;
     for (const p of A) { const [x, y] = c(p), dx = x - this.cx, dy = y - this.cy; const s = p.d.cat === 'wheel' ? 0.18 : (p.w * p.w + p.h * p.h) / 12; I += p.d.mass * (dx * dx + dy * dy + s); }
@@ -51,16 +51,16 @@ export class Car {
     for (const p of A) { F += p.d.F || 0; P += p.d.P || 0; burn += p.d.burn || 0; cap += p.d.fuel || 0; }
     const e = (1 + 0.07 * (this.up.engine || 0)) * this.power; this.F = F * e / this.tune.gear; this.P = P * e; this.burn = burn; this.fuelMax = Math.max(1, cap * (1 + 0.09 * (this.up.fuel || 0))); if (!first) this.fuel = Math.min(this.fuel, this.fuelMax);
     this.rockets = A.filter(p => p.id === 'rocket'); this.springs = A.filter(p => p.id === 'spring'); this.wings = A.filter(p => p.id === 'wing'); this.spoilers = A.filter(p => p.id === 'spoiler'); this.balloons = A.filter(p => p.id === 'balloon'); this.gyros = A.filter(p => p.id === 'gyro').length;
-    this.cab = A.find(p => p.d.cat === 'cab');
+    this.cab = A.find(p => p.d.cat === 'cab'); this.nimble = this.cab?.d.nimble || 0;
     const old = this.wheels || [];
     this.wheels = A.filter(p => p.d.cat === 'wheel').sort((a, b) => a.x - b.x).map(p => old.find(w => w.p === p) || { p, x: p.x + CS / 2, y: p.y + 0.06, r: p.d.r, comp: 0, spin: 0, ang: 0, pc: 0, pg: 0, Y: 0, A: 0, hit: false, slip: 0, N: 0, m: p.d.mass, Iw: 0.7 * p.d.mass * p.d.r * p.d.r });
     // Drive split: tune.drive 0 = rear only, 1 = front only.
-    const n = this.wheels.length, d = this.tune.drive; let sum = 0;
+    const n = this.wheels.length, d = this.nimble ? this.tune.drive < 0.5 ? this.tune.drive * 0.2 : 0.1 + (this.tune.drive - 0.5) * 1.8 : this.tune.drive; let sum = 0;
     this.wheels.forEach((w, i) => { const t = n > 1 ? i / (n - 1) : 0.5; w.share = Math.max(0, d < 0.5 ? 1 - t * (1 - 2 * d) : 1 - (1 - t) * (2 * d - 1)); if (w.share < 0.02) w.share = 0; sum += w.share; });
     this.wheels.forEach(w => { w.share = sum ? w.share / sum : 1 / n; });
     // Collision points: outer corners only.
     const occ = occupancy(A), pts = new Map();
-    for (const p of A) { if (p.d.cat === 'wheel' || p.id === 'balloon') continue; for (let i = 0; i <= p.d.w; i++) for (let j = 0; j <= p.d.h; j++) { if (p.id === 'nose' && i && j) continue; const gc = p.c + i, gr = p.r + j;
+    for (const p of A) { if (p.d.cat === 'wheel' || p.id === 'balloon') continue; if (p.d.hull) { p.d.hull.forEach(([x, y], i) => pts.set('h' + i, { x: p.x + x, y: p.y + y, p })); continue; } for (let i = 0; i <= p.d.w; i++) for (let j = 0; j <= p.d.h; j++) { if (p.id === 'nose' && i && j) continue; const gc = p.c + i, gr = p.r + j;
       const full = occ.has(gc + ',' + gr) && occ.has((gc - 1) + ',' + gr) && occ.has(gc + ',' + (gr - 1)) && occ.has((gc - 1) + ',' + (gr - 1)); if (!full && !pts.has(gc + ',' + gr)) pts.set(gc + ',' + gr, { x: gc * CS, y: gr * CS, p }); } }
     this.pts = [...pts.values()];
     if (this.cab) { const hd = this.cab.d.head; this.head = { x: this.cab.x + hd[0], y: this.cab.y + hd[1] }; }
@@ -157,7 +157,9 @@ export class Car {
     this.skid = maxSlip;
     // Air control
     const airborne = hits === 0; const ctl = (gas ? 1 : 0) - (brake ? 1 : 0);
-    if (airborne) { const al = clamp(3300 / this.I * 1.9, 3.2, 8) * (1 + 0.55 * this.gyros); if (ctl) this.w += ctl * al * dt; this.w -= this.w * (ctl ? 0.55 : 1.5 + this.gyros) * dt; const mx = 7 + this.gyros; this.w = clamp(this.w, -mx, mx); }
+    if (airborne) { const al = clamp(3300 / this.I * 1.9, 3.2, 8) * (1 + 0.55 * this.gyros) * (this.nimble || 1); if (ctl) this.w += ctl * al * dt; this.w -= this.w * (ctl ? 0.55 : (this.nimble ? 3 : 1.5) + this.gyros) * dt; const mx = 7 + this.gyros + (this.nimble ? 1 : 0); this.w = clamp(this.w, -mx, mx); }
+    // A rider shifts their weight: the front wheel comes up and stays up, but the bike does not loop over, and hard braking does not throw them over the bars
+    else if (this.nimble && hits && hits < nw) { let e = this.a - Math.atan(track.slope(this.x)); e = Math.atan2(Math.sin(e), Math.cos(e)); const over = Math.abs(e) - 0.3; if (over > 0 && Math.abs(e) < 1.5) { const s = Math.sign(e); this.w -= (s * Math.min(over, 0.5) * 75 + Math.max(0, this.w * s) * s * 9) * dt; } }
     // Bodywork contacts
     let scrape = 0;
     if (this.y - this.R < Math.max(track.h(this.x), track.h(this.x - this.R), track.h(this.x + this.R)) + 0.1) {
@@ -196,7 +198,7 @@ export class Car {
   /** The driver's head touches the ground. A knock hurts, a second hard one ends the run. */
   bump(track, px, py, pen, m) {
     const sl = track.slope(px), l = 1 / Math.hypot(1, sl), nx = -sl * l, ny = l, rx = px - this.x, ry = py - this.y, vn = (this.vx - this.w * ry) * nx + (this.vy + this.w * rx) * ny, rn = rx * ny - ry * nx, j = Math.max(0, (-vn * 1.1 + Math.min(3, pen * l * 24)) / (1 / m + rn * rn / this.I)); this.impulse(px, py, nx * j, ny * j);
-    if (this.time - this.headAt > 0.45) { this.headAt = this.time; this.headHit = true; this.driver -= (0.3 + Math.max(0, -vn - 2.5) * 0.075) / (1 + 0.08 * (this.up.armour || 0)); this.events.push({ t: 'head', x: px, y: py, v: -vn }); if (this.driver <= 0) this.kill('head'); }
+    if (this.time - this.headAt > 0.45) { this.headAt = this.time; this.headHit = true; this.driver -= (this.cab.d.helm || 1) * (0.3 + Math.max(0, -vn - 2.5) * 0.075) / (1 + 0.08 * (this.up.armour || 0)); this.events.push({ t: 'head', x: px, y: py, v: -vn }); if (this.driver <= 0) this.kill('head'); }
   }
   breakPart(p, x, y) {
     if (!p.alive) return; if (p === this.cab) { if (!this.dead) this.kill('cab'); return; }

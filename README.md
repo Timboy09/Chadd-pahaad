@@ -60,6 +60,8 @@ Bump `V` in `sw.js` with every release so installed copies update.
 - `node tools/bench.cjs meadow auto chase`: script time per frame with the processor slowed 6x, draw calls, and pixel cost on a software renderer. Compare before and after a change.
 
 ## Economy
+There are two bays, a car and a bike, each with its own build (`save.design` and `save.alt`). The dirt bike is one part, `cab_bike`: engine, tank and rider together, with a wheel hung at each end. Any wheel fits, so two car axles make a quad.
+
 Money comes in from coins, distance, new ground, tricks, medals, jobs and a doubled first run each day; it goes out to five upgrades with ten levels, parts, stages and paint. Each upgrade level costs 1.9 times the one before. The targets to keep: something to buy on most runs, a first summit inside half an hour, and about 3 to 4 hours to complete a vehicle for an average player.
 
 Damage: knocks below `SAFE` (6.5 m/s into the ground) cost nothing. Cabs, bodies and wheels bend before they come off, and every chai stop fits lost parts back on.
