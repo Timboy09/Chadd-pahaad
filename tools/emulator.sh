@@ -13,12 +13,16 @@ for i in $(seq 60); do adb logcat -d -s ChaddPahaad:* AndroidRuntime:E > dist/lo
 tail -20 dist/log.txt; grep -q READY dist/log.txt || { adb exec-out screencap -p > dist/failed.png; echo "FAIL: the game never became ready"; exit 1; }
 sleep 4; adb exec-out screencap -p > dist/1-title.png; read W H < <(python3 -c "from PIL import Image; print(*Image.open('dist/1-title.png').size)"); echo "screen $W x $H"
 tap() { adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); }
-tap 220 810; sleep 16; adb exec-out screencap -p > dist/2-start.png
+# wait for a line in the game's log: said "text" seconds
+said() { for i in $(seq $(($2 * 2))); do adb logcat -d -s ChaddPahaad:* | grep -q "$1" && return 0; sleep 0.5; done; return 1; }
+T=$SECONDS; tap 220 810; said "SCREEN drive" 90 || { adb logcat -d -s ChaddPahaad:* | tail -20; adb exec-out screencap -p > dist/failed.png; echo "FAIL: a tap on Drive did not start the game in 90 s"; exit 1; }
+echo "Drive answered after $((SECONDS - T)) s"; sleep 6; adb exec-out screencap -p > dist/2-start.png
 adb shell input swipe $((W * 925 / 1000)) $((H * 850 / 1000)) $((W * 925 / 1000)) $((H * 850 / 1000)) 24000 & sleep 20; adb exec-out screencap -p > dist/3-drive.png; wait %2 2>/dev/null; sleep 1; adb exec-out screencap -p > dist/4-after.png
-adb shell input keyevent BACK; sleep 2; adb exec-out screencap -p > dist/5-back.png
+adb shell input keyevent BACK; said "BACK on drive" 60 || { adb logcat -d -s ChaddPahaad:* | tail; echo "FAIL: the back button was not answered"; exit 1; }; sleep 4; adb exec-out screencap -p > dist/5-back.png
 adb logcat -d -s ChaddPahaad:* AndroidRuntime:E > dist/log.txt; tail -15 dist/log.txt; adb shell pidof app.chaddpahaad > /dev/null || { echo "FAIL: the app is no longer running"; exit 1; }
 adb shell dumpsys gfxinfo app.chaddpahaad | grep -m4 -i "frames\|percentile" || true
-python3 - <<'P'
+M=$(grep -o 'BACK on drive at [0-9]*' dist/log.txt | grep -o '[0-9]*$' | tail -1); echo "drove to ${M:-0} m"; [ "${M:-0}" -gt 4 ] || { echo "FAIL: holding the gas pedal did not drive"; exit 1; }
+python3 - <<'P' || exit 1
 from PIL import Image, ImageChops
 a, b = [Image.open(f'dist/{n}.png').convert('RGB').resize((160, 72)) for n in ('2-start', '3-drive')]; d = sum(sum(p) for p in ImageChops.difference(a, b).getdata()) / (160 * 72 * 3); print('picture changed by', round(d, 1))
 import base64, io

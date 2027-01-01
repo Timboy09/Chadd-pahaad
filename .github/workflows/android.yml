@@ -2,7 +2,7 @@
 name: Android app
 on:
   push:
-    paths: ['js/**', 'art/**', 'vendor/**', 'android/**', 'index.html', 'style.css', 'tools/build-apk.sh', '.github/workflows/android.yml']
+    paths: ['js/**', 'art/**', 'vendor/**', 'android/**', 'index.html', 'style.css', 'tools/build-apk.sh', 'tools/emulator.sh', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read
