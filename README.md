@@ -32,12 +32,15 @@ Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android wi
 | `js/physics.js` | Suspension, tyres, damage, air control. No rendering, runs in Node |
 | `js/feel.js` | Input, vibration patterns (`SHOT`, `GRAIN`), synthesised sound |
 | `js/world.js` | Colours and light per stage (`LOOK`), ground shader, river, streaming |
+| `js/swift.js`, `js/swiftcar.js` | The phone renderer (Low, Mid): the same stages and vehicles in about 30 draws |
 | `js/shade.js` | Light state, haze, relief and paving textures, caustics |
 | `js/flora.js`, `js/scenery.js` | Trees and leaves; houses, temples, forts, who stands where (`PLACES`) |
 | `js/director.js` | Every camera shot (`SHOT`, `REEL`), slow motion, tilt |
 | `js/gfx.js` | Renderer, film grade (`GRADE`), shared materials |
 | `js/carview.js` | 3D model of every part |
-| `js/garage.js`, `js/main.js` | Vehicle builder; game loop, scoring, camera, screens |
+| `js/garage.js`, `js/main.js` | Vehicle builder; game loop, scoring, screens, frame-rate governor (`STEPS`) |
+| `index.html`, `style.css` | Screens, icon set, logo; colours and type are the variables at the top of the stylesheet |
+| `art/` | Pedals, coin, part icons, stage photos. Rendered by the game itself: `node tools/art.cjs` |
 
 Bump `V` in `sw.js` with every release so installed copies update.
 
@@ -46,4 +49,9 @@ Bump `V` in `sw.js` with every release so installed copies update.
 - `node tools/app.cjs`: runs the files inside the built APK against a stand-in for the Android side.
 - `node tools/play.cjs` and `node tools/check.cjs out.png '{"stage":"snow","t":12}'`: browser tests and screenshots. They need Playwright and the game served on port 8123.
 
-Three.js is MIT licensed; Baloo 2 and Shrikhand use the SIL Open Font License. Licence texts sit beside the files.
+- `node tools/bench.cjs meadow auto chase`: script time per frame with the processor slowed 6x, draw calls, and pixel cost on a software renderer. Compare before and after a change.
+
+## Speed
+High uses `js/world.js` with full lighting, shadows and bloom. Low and Mid use `js/swift.js`. What to keep true there: one draw per kind of thing, no shader that changes while driving, nothing that allocates per frame, and no page writes except where a number changed. Settings, Frame counter shows frames per second, script time, resolution and the current step.
+
+Three.js is MIT licensed; Teko, Mukta, Baloo 2 and Shrikhand use the SIL Open Font License. Licence texts sit beside the files.

@@ -7,6 +7,7 @@ export const gfx = { renderer: null, webgpu: false, quality: 'high', scale: 1, d
 
 // ---- The film look --------------------------------------------------------------------
 export const GRADE = { exp: uniform(0.98), sat: uniform(1.08), hot: uniform(new T.Color(1.03, 1.0, 0.95)), cool: uniform(new T.Color(0.96, 1.0, 1.05)), vig: uniform(0.3) };
+for (const k in GRADE) GRADE[k].setGroup(T.TSL.renderGroup);
 /** Linear light in, display colour out: exposure, filmic curve, split toning, saturation, vignette, sRGB and a little dither. */
 export function finish(c) {
   let x = c.mul(GRADE.exp); x = x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)).clamp(0, 1); const l = x.dot(vec3(0.25, 0.65, 0.1));

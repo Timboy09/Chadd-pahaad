@@ -77,9 +77,9 @@ export function makeDriver(col = 0xa81f24) {
   mountKit(k, null, g); mountKit(q, null, h); h.position.y = 0.44; g.add(h); g.userData.head = h; return g;
 }
 
-const flameMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true });
-const flameGeo = (() => { const g = new T.ConeGeometry(0.15, 1.3, 14, 5, true); g.translate(0, 0.65, 0); g.rotateZ(Math.PI / 2); const c = new T.Color(); return tint(g, 0xffffff, x => c.setRGB(3, 1.6 * Math.max(0, 1 + x * 0.9), 0.9 * Math.max(0, 1 + x * 2.2)).clone().multiplyScalar(Math.max(0, 1 + x * 0.75))); })();
-const balloonGeo = (() => { const g = new T.SphereGeometry(1.05, 24, 18); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0) { const s = 1 + y * 0.42; p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); p.setY(i, y * 1.2); } } g.computeVertexNormals(); const cs = [RED, Y, TEAL, CREAM, PINK, ORANGE].map(c => new T.Color(c)); return tint(g, 0, (x, y, z, i) => cs[0]); })();
+export const flameMat = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true });
+export const flameGeo = (() => { const g = new T.ConeGeometry(0.15, 1.3, 14, 5, true); g.translate(0, 0.65, 0); g.rotateZ(Math.PI / 2); const c = new T.Color(); return tint(g, 0xffffff, x => c.setRGB(3, 1.6 * Math.max(0, 1 + x * 0.9), 0.9 * Math.max(0, 1 + x * 2.2)).clone().multiplyScalar(Math.max(0, 1 + x * 0.75))); })();
+export const balloonGeo = (() => { const g = new T.SphereGeometry(1.05, 24, 18); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < 0) { const s = 1 + y * 0.42; p.setX(i, p.getX(i) * s); p.setZ(i, p.getZ(i) * s); p.setY(i, y * 1.2); } } g.computeVertexNormals(); const cs = [RED, Y, TEAL, CREAM, PINK, ORANGE].map(c => new T.Color(c)); return tint(g, 0, (x, y, z, i) => cs[0]); })();
 { const p = balloonGeo.attributes.position, c = balloonGeo.attributes.color, cs = [RED, Y, TEAL, CREAM, PINK, ORANGE].map(c => new T.Color(c)); for (let i = 0; i < p.count; i += 3) { const a = Math.atan2((p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)), (p.getX(i) + p.getX(i + 1) + p.getX(i + 2))), q = cs[Math.floor((a + Math.PI) / 6.284 * 12) % 6]; for (let j = 0; j < 3; j++) c.setXYZ(i + j, q.r, q.g, q.b); } }
 
 /** Everything visible for one vehicle. `parts` is a design; call sync(car) each frame when driving. */
@@ -115,6 +115,7 @@ export class CarView {
     const ay = (car.vy - (this.pv || 0)) / Math.max(dt, 0.004); this.pv = car.vy; this.bv += (-this.bob * 160 - this.bv * 9 - Math.max(-60, Math.min(60, ay)) * 0.35) * dt; this.bob = Math.max(-0.07, Math.min(0.09, this.bob + this.bv * dt));
     const h = this.driver.userData.head; h.position.y = 0.44 + this.bob; h.rotation.z = -this.bob * 3 + (car.dead ? -0.6 : Math.max(-0.4, Math.min(0.4, -car.a * 0.35)));
   }
+  part(id) { return partMesh(id, this.paint); }
   dispose() { while (this.static.children.length) { const c = this.static.children[0]; c.geometry.dispose(); this.static.remove(c); } this.root.removeFromParent(); }
 }
 /** A loose copy of one part, for debris and thumbnails. */

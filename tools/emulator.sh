@@ -13,7 +13,7 @@ for i in $(seq 60); do adb logcat -d -s ChaddPahaad:* AndroidRuntime:E > dist/lo
 tail -20 dist/log.txt; grep -q READY dist/log.txt || { adb exec-out screencap -p > dist/failed.png; echo "FAIL: the game never became ready"; exit 1; }
 sleep 4; adb exec-out screencap -p > dist/1-title.png; read W H < <(python3 -c "from PIL import Image; print(*Image.open('dist/1-title.png').size)"); echo "screen $W x $H"
 tap() { adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); }
-tap 405 920; sleep 16; adb exec-out screencap -p > dist/2-start.png
+tap 220 810; sleep 16; adb exec-out screencap -p > dist/2-start.png
 adb shell input swipe $((W * 925 / 1000)) $((H * 850 / 1000)) $((W * 925 / 1000)) $((H * 850 / 1000)) 24000 & sleep 20; adb exec-out screencap -p > dist/3-drive.png; wait %2 2>/dev/null; sleep 1; adb exec-out screencap -p > dist/4-after.png
 adb shell input keyevent BACK; sleep 2; adb exec-out screencap -p > dist/5-back.png
 adb logcat -d -s ChaddPahaad:* AndroidRuntime:E > dist/log.txt; tail -15 dist/log.txt; adb shell pidof app.chaddpahaad > /dev/null || { echo "FAIL: the app is no longer running"; exit 1; }
@@ -25,7 +25,7 @@ import base64, io
 for n in ('1-title', '2-start', '3-drive', '5-back'):
     o = io.BytesIO(); Image.open(f'dist/{n}.png').convert('RGB').resize((640, 288)).save(o, 'JPEG', quality=60); print(f'THUMB {n}', base64.b64encode(o.getvalue()).decode())
 assert d > 6, 'FAIL: holding the gas pedal did not move the picture'
-im = Image.open('dist/3-drive.png').convert('RGB'); w, h = im.size; sky = [im.getpixel((int(w * x / 100), int(h * 0.17))) for x in range(38, 80, 3)]; mid = sorted(sky, key=sum)[len(sky) // 2]; print('sky', mid)
+im = Image.open('dist/3-drive.png').convert('RGB'); w, h = im.size; sky = [im.getpixel((int(w * x / 100), int(h * 0.1))) for x in range(70, 86)]; mid = sorted(sky, key=sum)[len(sky) // 2]; print('sky', mid)
 assert sum(mid) > 330 and mid[2] >= mid[0], 'FAIL: the sky is not a daylight blue'
 P
 echo "OK: installed, started, drove, survived the back button"

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Chadd Pahaad</string>
-  <color name="teal">#0a4f5a</color>
+  <color name="teal">#0b0f13</color>
   <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/teal</item>
     <item name="android:windowFullscreen">true</item>

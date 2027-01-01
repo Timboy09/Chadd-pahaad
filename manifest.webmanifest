@@ -1,7 +1,7 @@
 {
   "id": "./", "name": "Chadd Pahaad", "short_name": "Chadd Pahaad", "description": "Build a vehicle, then climb the Himalaya with it.",
   "start_url": "./", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
-  "background_color": "#0a4f5a", "theme_color": "#0a4f5a", "categories": ["games"],
+  "background_color": "#0b0f13", "theme_color": "#0b0f13", "categories": ["games"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

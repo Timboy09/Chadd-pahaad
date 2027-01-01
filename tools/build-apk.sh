@@ -14,7 +14,7 @@ mkdir -p dist "$B"/{www/fonts,www/icons,classes,res/values}
 npx --no-install esbuild js/main.js --bundle --minify --format=iife --target=chrome94 --legal-comments=none --log-level=warning --outfile="$B/www/game.js"
 sed -e '/rel="manifest"/d' -e 's#<script type="module" src="js/main.js"></script>#<script src="game.js"></script>#' index.html > "$B/www/index.html"
 grep -q 'src="game.js"' "$B/www/index.html"
-cp style.css "$B/www/"; cp fonts/*.woff2 "$B/www/fonts/"; cp icons/icon-192.png "$B/www/icons/"
+cp style.css "$B/www/"; cp fonts/*.woff2 "$B/www/fonts/"; cp icons/icon-192.png "$B/www/icons/"; cp -r art "$B/www/art"
 # launcher icons
 python3 - "$B/res" <<'P'
 import sys, os

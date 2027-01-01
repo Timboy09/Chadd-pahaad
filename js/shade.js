@@ -4,7 +4,9 @@ const { uniform, texture, positionWorld, cameraPosition, cameraViewMatrix, norma
 
 const col = () => uniform(new T.Color());
 /** The state of the light. World.light() animates these, so the sun can set without recompiling a shader. */
-export const U = { sunDir: uniform(new T.Vector3(0.5, 0.5, 0.5)), sun: col(), hor: col(), zen: col(), haze: col(), amb: col(), den: uniform(0.004), baseY: uniform(0), glow: uniform(0.5), dusk: uniform(0), camR: uniform(new T.Vector3(1, 0, 0)), cloud: uniform(0.3) };
+export const U = { sunDir: uniform(new T.Vector3(0.5, 0.5, 0.5)), sun: col(), hor: col(), zen: col(), haze: col(), amb: col(), sky: col(), gnd: col(), den: uniform(0.004), baseY: uniform(0), glow: uniform(0.5), dusk: uniform(0), camR: uniform(new T.Vector3(1, 0, 0)), cloud: uniform(0.3) };
+// one shared block, sent once per frame, instead of a copy for every object
+for (const k in U) U[k].setGroup(T.TSL.renderGroup);
 export const V3 = h => { const c = new T.Color(h); return vec3(c.r, c.g, c.b); };
 
 /** Tileable dirt relief. rg = slope, b = height, a = stones. */

@@ -13,9 +13,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.util.Log;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -64,6 +66,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(p);
         }
+        steady();
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         gyro = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
@@ -71,11 +74,27 @@ public class MainActivity extends Activity implements SensorEventListener {
         open();
     }
 
+    /** Ask for an even 60 Hz and for clock speeds the phone can hold, instead of a fast start that overheats into stutter. */
+    @SuppressWarnings("deprecation")
+    void steady() {
+        WindowManager.LayoutParams p = getWindow().getAttributes();
+        Display.Mode now = getWindowManager().getDefaultDisplay().getMode(), best = null;
+        for (Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && Math.abs(m.getRefreshRate() - 60f) < 1.5f) best = m;
+        if (best != null) p.preferredDisplayModeId = best.getModeId();
+        p.preferredRefreshRate = 60f;
+        getWindow().setAttributes(p);
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && pm.isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true);
+    }
+
     /** Build the WebView and load the game. Called again if the drawing process dies. */
     void open() {
         ready = false;
         try { web = new WebView(this); } catch (RuntimeException e) { message("Chadd Pahaad needs Android System WebView. Install or enable it in the Play Store, then open the game again."); return; }
-        web.setBackgroundColor(Color.rgb(10, 79, 90));
+        web.setBackgroundColor(Color.rgb(11, 15, 19));
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        web.setVerticalScrollBarEnabled(false); web.setHorizontalScrollBarEnabled(false);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setHapticFeedbackEnabled(false);
         web.setLongClickable(false);
@@ -113,8 +132,8 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     void message(String text) {
         TextView t = new TextView(this);
-        t.setText(text); t.setTextColor(Color.rgb(255, 240, 207)); t.setTextSize(18); t.setGravity(Gravity.CENTER); t.setPadding(80, 40, 80, 40);
-        t.setBackgroundColor(Color.rgb(10, 79, 90)); setContentView(t);
+        t.setText(text); t.setTextColor(Color.rgb(244, 239, 227)); t.setTextSize(18); t.setGravity(Gravity.CENTER); t.setPadding(80, 40, 80, 40);
+        t.setBackgroundColor(Color.rgb(11, 15, 19)); setContentView(t);
     }
 
     @SuppressWarnings("deprecation")
@@ -187,7 +206,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     /** Serves the game's files out of the app package and refuses everything else. */
     class Files extends WebViewClient {
         final Map<String, String> types = new HashMap<String, String>();
-        Files() { types.put("html", "text/html"); types.put("js", "text/javascript"); types.put("css", "text/css"); types.put("png", "image/png"); types.put("svg", "image/svg+xml"); types.put("woff2", "font/woff2"); types.put("webmanifest", "application/manifest+json"); types.put("txt", "text/plain"); }
+        Files() { types.put("html", "text/html"); types.put("js", "text/javascript"); types.put("css", "text/css"); types.put("png", "image/png"); types.put("webp", "image/webp"); types.put("svg", "image/svg+xml"); types.put("woff2", "font/woff2"); types.put("webmanifest", "application/manifest+json"); types.put("txt", "text/plain"); }
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             if ("data".equals(r.getUrl().getScheme()) || "blob".equals(r.getUrl().getScheme())) return null;
