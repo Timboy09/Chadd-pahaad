@@ -15,7 +15,7 @@ sleep 4; adb exec-out screencap -p > dist/1-title.png; read W H < <(python3 -c "
 tap() { adb shell input tap $((W * $1 / 1000)) $((H * $2 / 1000)); }
 # wait for a line in the game's log: said "text" seconds
 said() { for i in $(seq $(($2 * 2))); do adb logcat -d -s ChaddPahaad:* | grep -q "$1" && return 0; sleep 0.5; done; return 1; }
-T=$SECONDS; tap 220 810; said "SCREEN drive" 90 || { adb logcat -d -s ChaddPahaad:* | tail -20; adb exec-out screencap -p > dist/failed.png; echo "FAIL: a tap on Drive did not start the game in 90 s"; exit 1; }
+T=$SECONDS; tap 220 810; said "SCREEN drive" 40 || { echo "second tap"; tap 220 810; sleep 20; echo "150 ms press"; X=$((W * 220 / 1000)); Y=$((H * 810 / 1000)); adb shell input swipe $X $Y $X $Y 150; sleep 20; adb shell input keyevent BACK; sleep 10; adb shell dumpsys window | grep -i "mCurrentFocus"; adb shell dumpsys input | grep -i -A6 "InboundQueue\|OutboundQueue\|WaitQueue" | head -30; adb logcat -d -s ChaddPahaad:* | tail -120; adb exec-out screencap -p > dist/failed.png; echo "FAIL: a tap on Drive did not start the game in 90 s"; exit 1; }
 echo "Drive answered after $((SECONDS - T)) s"; sleep 6; adb exec-out screencap -p > dist/2-start.png
 adb shell input swipe $((W * 925 / 1000)) $((H * 850 / 1000)) $((W * 925 / 1000)) $((H * 850 / 1000)) 24000 & sleep 20; adb exec-out screencap -p > dist/3-drive.png; wait %2 2>/dev/null; sleep 1; adb exec-out screencap -p > dist/4-after.png
 adb shell input keyevent BACK; said "BACK on drive" 60 || { adb logcat -d -s ChaddPahaad:* | tail; echo "FAIL: the back button was not answered"; exit 1; }; sleep 4; adb exec-out screencap -p > dist/5-back.png
