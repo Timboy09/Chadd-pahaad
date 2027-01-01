@@ -35,7 +35,7 @@ const SHOT = { // [pattern ms], pad strong, pad weak, pad ms, priority
   coin: [[5], 0, 0.22, 25, 0], fuel: [[18, 30, 34], 0.35, 0.5, 130, 3], trick: [[16, 34, 16, 34, 42], 0.4, 0.9, 240, 4], jump: [[34], 0.8, 0.4, 90, 4], snapoff: [[60, 26, 32, 22, 14], 1, 1, 260, 6], crash: [[130, 40, 80, 40, 46, 40, 22], 1, 1, 620, 9], win: [[40, 60, 40, 60, 40, 60, 160], 0.7, 1, 800, 9], stall: [[70, 90, 40], 0.5, 0.1, 260, 5],
 };
 // Terrain texture: metres between ticks, tick ms, irregularity, pad motors
-const GRAIN = { grass: [1.5, 7, 0.4, 0.1, 0.16], sand: [0.8, 5, 0.1, 0.16, 0.06], mud: [2.1, 13, 0.8, 0.3, 0.05], snow: [0.65, 4, 0.15, 0.03, 0.2], dust: [3.4, 9, 0.3, 0.18, 0.05], bridge: [0.62, 9, 0, 0.2, 0.42] };
+const GRAIN = { grass: [1.5, 7, 0.4, 0.1, 0.16], sand: [0.8, 5, 0.1, 0.16, 0.06], mud: [2.1, 13, 0.8, 0.3, 0.05], snow: [0.65, 4, 0.15, 0.03, 0.2], dust: [3.4, 9, 0.3, 0.18, 0.05], rock: [2.6, 6, 0.75, 0.24, 0.3], bridge: [0.62, 9, 0, 0.2, 0.42] };
 export class Haptics {
   constructor() { this.level = 1; this.lock = 0; this.pri = 0; this.d = 0; this.next = 1; this.acc = 0; this.log = null; this.phone = Native.on || typeof navigator !== 'undefined' && 'vibrate' in navigator; this.pad = null; }
   /** p = on/off times, a = how hard, 0..1. The Android app can set real motor strength; browsers only know on and off. */
@@ -78,6 +78,8 @@ export class Sound {
     if (!this.c) return; switch (n) {
       case 'coin': this.cn = performance.now() - (this.cl || 0) < 500 ? Math.min(9, (this.cn || 0) + 1) : 0; this.cl = performance.now(); { const f = 880 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][this.cn] / 12); this.tone(f, 0.09, 'triangle', 0.13); this.tone(f * 1.5, 0.22, 'triangle', 0.11, f * 1.5, 0.05); } break;
       case 'land': this.tone(95, 0.2 + k * 0.12, 'sine', 0.25 + 0.45 * k, 34); this.noise(0.14, 320, 0.25 * k + 0.05, 0.8); break;
+      case 'splash': this.noise(0.2 + k * 0.35, 700, 0.14 + 0.4 * k, 0.5); this.noise(0.5 + k * 0.3, 3200, 0.05 + 0.13 * k, 0.6, 0.05); this.tone(210, 0.16, 'sine', 0.12 + 0.2 * k, 70); break;
+      case 'gust': this.noise(1.3, 520, 0.16 * k, 1.4); this.noise(1.1, 900, 0.07 * k, 2, 0.1); break;
       case 'snap': this.tone(420, 0.06, 'square', 0.12, 240); this.tone(1500, 0.05, 'triangle', 0.14, 900, 0.03); this.noise(0.05, 2600, 0.2, 2); break; case 'lift': this.tone(500, 0.07, 'triangle', 0.12, 760); break; case 'bad': this.tone(170, 0.16, 'square', 0.12, 120); break; case 'bin': this.noise(0.18, 900, 0.25, 1); this.tone(300, 0.15, 'triangle', 0.12, 110); break; case 'tap': this.tone(620, 0.04, 'triangle', 0.09, 520); break;
       case 'buy': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.15, f, i * 0.07)); break; case 'fuel': this.tone(260, 0.3, 'sine', 0.22, 620); this.tone(390, 0.3, 'sine', 0.16, 900, 0.1); break;
       case 'trick': [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.22, 'square', 0.055, f, i * 0.06)); this.dhol(0, 1); this.dhol(1, 1, 0.12); break; case 'jump': this.tone(130, 0.3, 'triangle', 0.35, 620); this.noise(0.1, 1200, 0.15); break;

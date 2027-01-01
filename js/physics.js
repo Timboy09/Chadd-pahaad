@@ -32,7 +32,7 @@ export class Car {
     this.parts = parts.map(p => { const d = PARTS[p.id]; const hp = d.hp * (1 + 0.12 * (up.armour || 0)); return { ...p, d, hp, max: hp, alive: true, at: -9, v: 0, bent: false, x: p.c * CS, y: p.r * CS, w: d.w * CS, h: d.h * CS }; });
     this.x = 0; this.y = 0; this.a = 0; this.vx = 0; this.vy = 0; this.w = 0; this.m = 0; this.cx = 0; this.cy = 0;
     this.events = []; this.air = 0; this.ground = 0; this.dead = false; this.headHit = false; this.nitro = 1; this.springCd = 0; this.throttle = 0; this.skid = 0; this.rpm = 0; this.nitroOn = false; this.power = opts.power || 1; this.time = 0; this.safe = 0; this.driver = 1; this.headAt = -9; this.lost = 0; this.in = { gas: 0, brake: 0, nitro: false, jump: false };
-    this.px = this.py = this.pa = this.X = this.Y = this.A = 0; this.ox = this.oy = this.oa = 0;
+    this.ride = 1; this.wind = 0; this.px = this.py = this.pa = this.X = this.Y = this.A = 0; this.ox = this.oy = this.oa = 0;
     this.rebuild(true); this.fuel = this.fuelMax; this.setupSprings();
   }
   live(cat) { return this.parts.filter(p => p.alive && p.d.cat === cat); }
@@ -77,7 +77,7 @@ export class Car {
   place(track, x) {
     this.a = Math.atan(track.slope(x)); this.vx = this.vy = this.w = 0; this.x = x; let low = 1e9;
     for (const w of this.wheels) low = Math.min(low, w.y - this.travel * 0.66 - w.r - this.cy); if (low === 1e9) low = -this.cy;
-    let y = track.h(x); this.y = y - low + 0.02; for (const w of this.wheels) { w.spin = 0; w.comp = w.pc = 0.34 * this.travel; w.pg = w.ang; } this.air = 0; this.px = this.x; this.py = this.y; this.pa = this.a; this.pose(1, 0);
+    let y = track.h(x); this.ride = -low; this.y = y - low + 0.02; for (const w of this.wheels) { w.spin = 0; w.comp = w.pc = 0.34 * this.travel; w.pg = w.ang; } this.air = 0; this.px = this.x; this.py = this.y; this.pa = this.a; this.pose(1, 0);
   }
   /** Where to draw the car between two physics steps, so motion is even whatever the frame rate. k = 0..1 through the step. */
   pose(k, dt) { const q = Math.exp(-dt * 6); this.ox *= q; this.oy *= q; this.oa *= q; this.X = this.px + (this.x - this.px) * k + this.ox; this.Y = this.py + (this.y - this.py) * k + this.oy; this.A = this.pa + (this.a - this.pa) * k + this.oa; for (const w of this.wheels) { w.Y = w.pc + (w.comp - w.pc) * k; w.A = w.pg + (w.ang - w.pg) * k; } }
@@ -88,6 +88,15 @@ export class Car {
   /** Overall condition, 0 to 1. Parts that are gone count as zero. */
   get health() { let a = 0, b = 0; for (const p of this.parts) { b += p.max; if (p.alive) a += Math.max(0, p.hp); } return b ? a / b : 1; }
   impulse(px, py, jx, jy) { this.vx += jx / this.m; this.vy += jy / this.m; this.w += ((px - this.x) * jy - (py - this.y) * jx) / this.I; }
+  /* How heavy the vehicle feels, in m/s2. Plain gravity makes every small crest a take-off and every big jump a balloon ride, so, as in most good driving games, it changes through a jump:
+     1. over an ordinary crest the suspension pulls the vehicle after the ground; only lips built for it throw it into the air
+     2. going up and over the top it is light, which is the fun part
+     3. coming down it gets heavier, so landings are crisp, and far above the ground heavier still, so no jump drags on */
+  weight(track, input) {
+    const E = this.env, g = E.g; if (this.air <= 0) return g; const h = this.y - this.ride - track.h(this.x);
+    if (this.air < 0.35 && h < 0.9 && this.springCd < 1.1 && !this.nitroOn && !track.lip(this.x)) return g + (E.hold ?? 13) * (1 - Math.max(0, h) / 0.9);
+    return g * (1 + clamp(-this.vy / 5, 0, 1) * (E.fall ?? 0.3) + clamp((h - 3) * 0.07, 0, 0.7));
+  }
   forward() { return this.vx * Math.cos(this.a) + this.vy * Math.sin(this.a); }
 
   step(track, input, dt = DT) {
@@ -95,7 +104,8 @@ export class Car {
     let gas = this.dead ? 0 : input.gas, brake = this.dead ? 0 : input.brake;
     const hasFuel = this.fuel > 0; if (!hasFuel) gas = 0;
     const fwd = this.vx * C + this.vy * S, sp = Math.hypot(this.vx, this.vy);
-    this.vy -= E.g * dt;
+    this.vy -= this.weight(track, input) * dt;
+    if (E.gust) { const w = this.wind = gust(this.time) * E.gust; this.vx += w * dt * (this.air > 0 ? 1 : 0.45); }
     // Aero
     if (E.air) { const q = E.air * dt / m, dr = 1.1 * sp * q; this.vx -= this.vx * dr; this.vy -= this.vy * dr;
       for (const w of this.wings) if (sp > 4) { const [px, py] = this.toWorld(w.x + w.w / 2, w.y + w.h / 2); const aoa = Math.asin(clamp((C * this.vy - S * this.vx) / sp, -1, 1)); let cl = clamp(0.55 - 2.2 * aoa, -0.5, 1.5); if (Math.abs(aoa) > 0.75 || fwd < 0) cl *= 0.2; const L = Math.min(9 * sp * cl, m * E.g / Math.max(4, sp) * 1.1) * E.air * dt; this.impulse(px, py, -this.vy * L, this.vx * L); this.w *= 1 - 0.6 * dt; }
@@ -112,10 +122,10 @@ export class Car {
     // Wheels
     let hits = 0, maxSlip = 0, rev = false; const reversing = brake > 0 && gas === 0 && fwd < 1 && hasFuel, thr = gas - (reversing ? brake * 0.5 : 0);
     const braking = brake > 0 && !reversing; const nw = this.wheels.length || 1, vtop = 33 * this.tune.gear; let surfV = 0;
-    const gripK = E.grip * (1 + 0.05 * (this.up.grip || 0));
+    const gripK = E.grip * (1 + 0.05 * (this.up.grip || 0)) * (E.patch && this.ground > 0 && track.onIce(this.x) ? E.patch : 1), puff = (E.thin ? 1 - E.thin * clamp(this.x / track.len, 0, 1) : 1) * Math.min(1, Math.sqrt(E.g / 9)), pool = track.fords.length ? track.ford(this.x) : -1e9; // thin air and low gravity both ask for a gentler engine
     for (const w of this.wheels) {
       w.pc = w.comp; w.pg = w.ang; const spin0 = w.spin, sv = w.spin * w.r; surfV += Math.abs(sv) / nw;
-      if (thr) { const lim = thr > 0 ? 1 - sv / vtop : 1 + sv / (vtop * 0.35); if (lim > 0) { const f = Math.min(this.F, this.P / Math.max(3, Math.abs(sv))) * w.share * thr * Math.min(1, lim * 4); w.spin += f * w.r * dt / w.Iw; } }
+      if (thr) { const lim = thr > 0 ? 1 - sv / vtop : 1 + sv / (vtop * 0.35); if (lim > 0) { const f = Math.min(this.F, this.P / Math.max(3, Math.abs(sv))) * w.share * thr * Math.min(1, lim * 4) * puff; w.spin += f * w.r * dt / w.Iw; } }
       else w.spin -= w.spin * 0.25 * dt;
       // Find how far the strut must compress for the tyre to just touch.
       const T = this.travel, bx = w.x - this.cx, by = w.y - this.cy; let s = Math.max(0, w.comp - 5 * dt), hx, hy, nx = 0, ny = 1, d = 0, hit = false, up = C;
@@ -140,6 +150,7 @@ export class Car {
         else { const slip = vt - w.spin * w.r; const J = clamp(-slip / (imt + w.r * w.r / w.Iw), -mu * N, mu * N); this.impulse(px, py, tx * J, ty * J); w.spin -= J * w.r / w.Iw; w.slip = vt - w.spin * w.r; const roll = (E.surf === 'sand' || E.surf === 'mud' ? 0.03 : 0.012) * N; const jr = clamp(-vt / imt, -roll, roll); this.impulse(px, py, tx * jr, ty * jr); }
         w.N = N / dt; w.px = px; w.py = py; w.nx = nx; w.ny = ny; if (Math.abs(w.slip) > Math.abs(maxSlip)) maxSlip = w.slip;
       } else { if (braking) w.spin -= w.spin * Math.min(1, 9 * dt); }
+      if (pool > -1e8) { const deep = clamp(pool - (hy - w.r), 0, 1.1); if (deep > 0) { const q = deep * 0.85 * dt / nw; this.vx -= this.vx * q; this.vy -= this.vy * q * 2; w.spin -= w.spin * deep * 0.5 * dt; } if (deep > 0.1 && !w.wet && sp > 3) this.events.push({ t: 'splash', v: sp, x: hx, y: pool }); w.wet = deep > 0.1; w.deep = deep; w.pool = pool; } else w.deep = w.wet = 0;
       w.was = hit; if (!hit) this.w -= -w.Iw * (w.spin - spin0) / this.I * 0.35;
       w.ang += w.spin * dt;
     }
@@ -195,6 +206,9 @@ export class Car {
   }
   kill(why) { if (this.opts.tough || this.dead) return; this.dead = true; this.events.push({ t: 'crash', why }); }
 }
+
+/** Wind: calm, then a push that builds and fades, first from behind, next from ahead. -1 to 1. */
+export const gust = t => { const q = Math.sin(t * 0.55) * 1.7; return Math.sign(q) * Math.max(0, Math.abs(q) - 0.75); };
 
 /** Simple driver used by the rival and the title screen. */
 export function drive(car, track, st) {

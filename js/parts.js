@@ -62,11 +62,11 @@ export const PRESETS = {
 };
 
 export const UPGRADES = {
-  engine: { name: 'Engine', info: '+7% pull and power', max: 10, base: 450 },
+  engine: { name: 'Engine', info: '+7% power', max: 10, base: 450 },
   grip:   { name: 'Tyres', info: '+5% grip', max: 10, base: 400 },
-  susp:   { name: 'Suspension', info: 'Softer landings', max: 10, base: 350 },
+  susp:   { name: 'Shocks', info: 'Softer landings', max: 10, base: 350 },
   fuel:   { name: 'Fuel', info: '+9% capacity', max: 10, base: 300 },
-  armour: { name: 'Armour', info: '+12% part strength', max: 10, base: 400 },
+  armour: { name: 'Armour', info: '+12% strength', max: 10, base: 400 },
 };
 export const upCost = (k, lvl) => Math.round(UPGRADES[k].base * Math.pow(1.75, lvl) / 10) * 10;
 

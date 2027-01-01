@@ -10,8 +10,8 @@ export const MEDALS = [['summit', 'Summit', 'Reach the top', 90], ['rival', 'Riv
 export function payout(st, r) {
   const c = st.coin, rows = [['Coins picked up', r.coins]], fresh = Math.max(0, r.dist - r.old); if (r.tricks) rows.push(['Tricks', r.tricks]);
   const way = Math.round(r.dist * c / (r.cargo ? 10 : 25)); if (way) rows.push([r.cargo ? 'Distance, with cargo' : 'Distance', way]); if (fresh > 5) rows.push([`New ground, ${Math.round(fresh).toLocaleString('en-IN')} m`, r10(fresh * c / 12)]);
-  let won = 0; const names = []; let prize = 0; if (r.summit) { rows.push(['Summit', r10(25 * c)]); MEDALS.forEach(([id, n, , pay], i) => { const got = id === 'summit' || id === 'rival' && r.beat || id === 'whole' && r.whole; if (got && !(r.medals >> i & 1)) { won |= 1 << i; names.push(n); prize += pay * c; } }); if (won) rows.push([`Medal${names.length > 1 ? 's' : ''}: ${names.join(', ')}`, prize, 1]); }
-  if (r.daily) rows.push(['First run today, pays double', r.coins + way, 1]); return { rows, won, total: rows.reduce((a, q) => a + q[1], 0) };
+  let won = 0; const names = []; let prize = 0; if (r.summit) { rows.push(['Summit', r10(25 * c)]); MEDALS.forEach(([id, n, , pay], i) => { const got = id === 'summit' || id === 'rival' && r.beat || id === 'whole' && r.whole; if (got && !(r.medals >> i & 1)) { won |= 1 << i; names.push(n); prize += pay * c; } }); if (won) rows.push([names.length > 1 ? `${names.length} medals` : `Medal: ${names[0]}`, prize, 1]); }
+  if (r.daily) rows.push(['First run today, double', r.coins + way, 1]); return { rows, won, total: rows.reduce((a, q) => a + q[1], 0) };
 }
 export const today = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 
@@ -27,7 +27,7 @@ export const JOBS = {
   wheelie: { t: n => `Do ${n} wheelies`, goal: [2, 6, 14, 25], pay: [25, 50, 90, 140] },
   nitro: { t: n => `Pick up ${n} nitro bottles`, goal: [3, 9, 18, 30], pay: [20, 45, 80, 120] },
   speed: { t: n => `Reach ${n} km/h`, goal: [75, 90, 105, 120], pay: [20, 45, 90, 150], one: 1 },
-  air: { t: n => `Stay in the air for ${n} seconds`, goal: [1.5, 2.2, 3, 5], pay: [20, 50, 90, 140], one: 1 },
+  air: { t: n => `Stay in the air for ${n} seconds`, goal: [1, 1.4, 1.8, 2.4], pay: [20, 50, 90, 140], one: 1 },
 };
 const ORDER = Object.keys(JOBS);
 export const jobGoal = j => JOBS[j.k].goal[Math.min(3, j.l)];
@@ -45,5 +45,7 @@ export function settle(save) { let sum = 0; const rows = []; for (const j of sav
 /** Paint schemes are the luxury: they change nothing but the look, and soak up money once the vehicle is strong. */
 export const LIVERY = { plain: ['Plain', 0], duo: ['Two-tone', 1500], stripe: ['Twin stripe', 4000], rally: ['Rally', 9000], flame: ['Flames', 16000], art: ['Truck art', 25000] };
 /** The next thing worth saving for: the cheapest upgrade, used for the goal line on the results screen. */
-export function nextGoal(save) { let b = null; for (const k in UPGRADES) { const l = save.up[k] || 0; if (l >= UPGRADES[k].max) continue; const c = upCost(k, l); if (!b || c < b.cost) b = { k, cost: c, name: `${UPGRADES[k].name} level ${l + 1}` }; } return b; }
+const CURE = { fuel: ['fuel', 'You ran dry'], crash: ['armour', 'You got wrecked'], flip: ['susp', 'You rolled over'], stuck: ['grip', 'You lost the climb'] };
+/** What to buy next: the cure for how the last run ended if it is within reach, otherwise the cheapest upgrade. */
+export function nextGoal(save) { let b = null; const of = k => { const l = save.up[k] || 0; return l >= UPGRADES[k].max ? null : { k, cost: upCost(k, l), name: `${UPGRADES[k].name} level ${l + 1}`, why: UPGRADES[k].info }; }; for (const k in UPGRADES) { const q = of(k); if (q && (!b || q.cost < b.cost)) b = q; } const [k, why] = CURE[save.why] || [], c = k && of(k); return c && c.cost <= Math.max(save.coins, b.cost * 2.5) ? { ...c, why } : b; }
 export const worth = () => Object.values(PARTS).reduce((a, p) => a + p.price, 0);
