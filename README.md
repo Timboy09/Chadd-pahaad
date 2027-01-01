@@ -42,8 +42,9 @@ Sign every release with the same key (`KEYSTORE`, `KEYPASS_FILE`), or Android wi
 | `js/director.js` | Every camera shot (`SHOT`, `REEL`), slow motion, tilt |
 | `js/gfx.js` | Renderer, film grade (`GRADE`), shared materials |
 | `js/carview.js` | 3D model of every part |
+| `js/juice.js` | Button light, flying coins, rolling numbers, marigold shower |
 | `js/garage.js`, `js/main.js` | Vehicle builder; game loop, scoring, screens, frame-rate governor (`STEPS`) |
-| `index.html`, `style.css` | Screens, icon set, logo; colours and type are the variables at the top of the stylesheet. 1rem is a tenth of the design unit, so every screen scales as one. Yellow is the next thing to do, green is something you can afford, nothing else uses them |
+| `index.html`, `style.css` | Screens, icon set, logo; colours and type are the variables at the top of the stylesheet. 1rem is a tenth of the design unit, so every screen scales as one. Anything that leans like the logo can be pressed. Yellow is the next thing to do, green is something you can afford, nothing else uses them |
 | `art/` | Pedals, coin, part icons, stage photos. Rendered by the game itself: `node tools/art.cjs` |
 
 Bump `V` in `sw.js` with every release so installed copies update.
@@ -53,6 +54,7 @@ Bump `V` in `sw.js` with every release so installed copies update.
 - `node tools/economy.mjs 0.5`: plays the whole economy from an empty purse with the real physics, at a given skill (0 to 1), and reports how long everything takes and where the money comes from. Run it after changing a price, a payout or a hill.
 - `node tools/money.cjs`: payouts, unlocks, paint shop, repairs and old saves, in the running game.
 - `node tools/app.cjs`: runs the files inside the built APK against a stand-in for the Android side.
+- `node tools/layout.cjs`: looks for overlapping or cut-off controls and text on every screen at 15 sizes, portrait and landscape. Run it after any change to the interface.
 - `node tools/play.cjs` and `node tools/check.cjs out.png '{"stage":"snow","t":12}'`: browser tests and screenshots. They need Playwright and the game served on port 8123.
 
 - `node tools/bench.cjs meadow auto chase`: script time per frame with the processor slowed 6x, draw calls, and pixel cost on a software renderer. Compare before and after a change.

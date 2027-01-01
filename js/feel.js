@@ -31,7 +31,7 @@ export class Input {
 // Phones: navigator.vibrate has no strength control, so strength becomes pulse length and spacing.
 // Gamepads: dual-rumble, low motor for weight, high motor for texture.
 const SHOT = { // [pattern ms], pad strong, pad weak, pad ms, priority
-  tap: [[8], 0, 0.25, 30, 1], snap: [[14, 26, 9], 0.25, 0.7, 70, 2], lift: [[7], 0, 0.3, 30, 1], bad: [[26, 40, 26], 0.4, 0.2, 120, 2], bin: [[6, 22, 6, 22, 6], 0.1, 0.4, 80, 2], buy: [[12, 40, 12, 40, 30], 0.3, 0.6, 180, 3],
+  tap: [[8], 0, 0.25, 30, 1], snap: [[14, 26, 9], 0.25, 0.7, 70, 2], lift: [[7], 0, 0.3, 30, 1], bad: [[26, 40, 26], 0.4, 0.2, 120, 2], bin: [[6, 22, 6, 22, 6], 0.1, 0.4, 80, 2], buy: [[12, 40, 12, 40, 30], 0.3, 0.6, 180, 3], go: [[18, 46, 44], 0.6, 0.5, 170, 3], stone: [[46, 60, 12], 0.8, 0.4, 130, 4],
   coin: [[5], 0, 0.22, 25, 0], fuel: [[18, 30, 34], 0.35, 0.5, 130, 3], trick: [[16, 34, 16, 34, 42], 0.4, 0.9, 240, 4], jump: [[34], 0.8, 0.4, 90, 4], snapoff: [[60, 26, 32, 22, 14], 1, 1, 260, 6], crash: [[130, 40, 80, 40, 46, 40, 22], 1, 1, 620, 9], win: [[40, 60, 40, 60, 40, 60, 160], 0.7, 1, 800, 9], stall: [[70, 90, 40], 0.5, 0.1, 260, 5],
 };
 // Terrain texture: metres between ticks, tick ms, irregularity, pad motors
@@ -81,6 +81,7 @@ export class Sound {
       case 'splash': this.noise(0.2 + k * 0.35, 700, 0.14 + 0.4 * k, 0.5); this.noise(0.5 + k * 0.3, 3200, 0.05 + 0.13 * k, 0.6, 0.05); this.tone(210, 0.16, 'sine', 0.12 + 0.2 * k, 70); break;
       case 'gust': this.noise(1.3, 520, 0.16 * k, 1.4); this.noise(1.1, 900, 0.07 * k, 2, 0.1); break;
       case 'snap': this.tone(420, 0.06, 'square', 0.12, 240); this.tone(1500, 0.05, 'triangle', 0.14, 900, 0.03); this.noise(0.05, 2600, 0.2, 2); break; case 'lift': this.tone(500, 0.07, 'triangle', 0.12, 760); break; case 'bad': this.tone(170, 0.16, 'square', 0.12, 120); break; case 'bin': this.noise(0.18, 900, 0.25, 1); this.tone(300, 0.15, 'triangle', 0.12, 110); break; case 'tap': this.tone(620, 0.04, 'triangle', 0.09, 520); break;
+      case 'go': for (const [w, t] of [[0, 0.11], [0.17, 0.3]]) for (const f of [349, 440, 523]) this.tone(f, t, 'sawtooth', 0.05, f * 0.985, w); this.noise(0.06, 900, 0.14, 1); break; case 'stone': this.tone(120, 0.22, 'sine', 0.45, 42); this.noise(0.1, 420, 0.28, 0.8); break;
       case 'buy': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.15, f, i * 0.07)); break; case 'fuel': this.tone(260, 0.3, 'sine', 0.22, 620); this.tone(390, 0.3, 'sine', 0.16, 900, 0.1); break;
       case 'trick': [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.22, 'square', 0.055, f, i * 0.06)); this.dhol(0, 1); this.dhol(1, 1, 0.12); break; case 'jump': this.tone(130, 0.3, 'triangle', 0.35, 620); this.noise(0.1, 1200, 0.15); break;
       case 'break': this.noise(0.35, 1700, 0.5, 0.7); this.tone(240, 0.25, 'sawtooth', 0.2, 60); this.tone(1900, 0.3, 'triangle', 0.1, 1400, 0.05); break; case 'crash': this.noise(0.9, 500, 0.9, 0.5); this.tone(110, 0.7, 'sawtooth', 0.4, 28); [0.12, 0.3, 0.42].forEach(w => this.noise(0.12, 2600, 0.25, 2, w)); break;
