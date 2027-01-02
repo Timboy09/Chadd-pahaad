@@ -70,3 +70,5 @@ Damage: knocks below `SAFE` (6.5 m/s into the ground) cost nothing. Cabs, bodies
 High uses `js/world.js` with full lighting, shadows and bloom. Low and Mid use `js/swift.js`. What to keep true there: one draw per kind of thing, no shader that changes while driving, the canvas never resized after a frame is drawn, motion stepped by the steady beat in `even()`, nothing that allocates per frame, and no page writes except where a number changed. Settings, Frame counter shows frames per second, script time, resolution and the current step.
 
 Three.js is MIT licensed; Teko, Mukta, Baloo 2 and Shrikhand use the SIL Open Font License. Licence texts sit beside the files.
+
+The driver and the rider were sculpted, dressed (simulated cloth) and baked in Blender on top of the MakeHuman base mesh, which is CC0. Their files are `art/char-*.bin` (mesh, weights and joints) and `art/char-*-{c,n,m}.webp` (colour; normal + roughness; occlusion, metal, dye mask); `js/man.js` loads and moves them.

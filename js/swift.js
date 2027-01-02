@@ -81,7 +81,7 @@ export class Swift extends World {
     for (const k of ['dens', 'vo', 'wake', 'shM', 'car0', 'car1']) this[k].setGroup(T.TSL.renderGroup);
   }
   /** Cars hand over a silhouette mesh that shares their geometry. */
-  addCar(v) { this.cars = [...(this.cars || []), v]; this.shScene.add(v.shadow); v.root.traverse(o => o.layers.enable(3)); }
+  addCar(v) { this.cars = [...(this.cars || []), v]; this.shScene.add(v.shadow, ...v.crew.shadows); v.root.traverse(o => o.layers.enable(3)); }
   load(stage, track) {
     if (this.root && this.stage.id === stage.id && this.track === track && this.Q === gfx.quality) { this.light(0); return; }
     this.unload(); const L = this.L = LOOK[stage.id], low = gfx.quality === 'low'; this.stage = stage; this.track = track; this.h0 = track.h(1); this.Q = gfx.quality; this.root = still(new T.Group()); this.scene.add(this.root);
@@ -249,6 +249,6 @@ export class Swift extends World {
   warm(draw) { const l = []; this.scene.traverse(o => { if (o.isMesh && !o.geometry.attributes.position?.count) return; l.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); for (const k in this.pk) this.pk[k].g.instanceCount ||= 1; try { draw(); } finally { for (const [o, v, f] of l) { o.visible = v; o.frustumCulled = f; } this.pkAt = null; } }
   /** Called just before the frame is drawn. */
   before() {
-    this.snap(); if (!this.dirty) return; this.dirty = false; const r = gfx.renderer; for (const v of this.cars) { v.root.updateMatrixWorld(); v.shadow.matrixWorld.copy(v.mesh.matrixWorld); v.shadow.visible = v.root.visible; } r.setClearColor(0xffffff, 1); r.setRenderTarget(this.shRT); r.render(this.shScene, this.shCam); r.setRenderTarget(null); r.setClearColor(0, 0);
+    this.snap(); if (!this.dirty) return; this.dirty = false; const r = gfx.renderer; for (const v of this.cars) { v.root.updateMatrixWorld(); v.shadow.matrixWorld.copy(v.mesh.matrixWorld); v.shadow.visible = v.root.visible; v.crew.cast(v.root.visible); } r.setClearColor(0xffffff, 1); r.setRenderTarget(this.shRT); r.render(this.shScene, this.shCam); r.setRenderTarget(null); r.setClearColor(0, 0);
   }
 }

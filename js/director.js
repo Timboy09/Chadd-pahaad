@@ -30,14 +30,15 @@ const SHOT = {
   drone(s) { const a = 0.95 + Math.sin(s.t * 0.22) * 0.28, d = (s.port ? 25 : 16) + s.sp * 0.1; return [s.x + 2 - Math.cos(a) * d * 0.62, s.y + 6.2, Math.sin(a) * d, s.x + 5.5, s.y + 0.6, -3.5, 40]; },
   low(s) { const z = (s.port ? 16 : 8.4) + s.gh; return [s.x + 1.4 + s.L * 0.7, Math.max(s.g - 0.2, s.y - 0.5), z, s.x + 2.4 + s.L * 0.7, s.y + 1.25, -1, 50]; },
   // beauty shots: used only when nobody needs to steer
+  face(s) { const k = sm(s.t / 5), a = 0.62 + k * 0.34, d = (s.port ? 4.4 : 4.1) - k * 0.2; return [s.x + Math.cos(a) * d, s.y + 1.35, Math.sin(a) * d + 0.3, s.x + (s.port ? -0.3 : -0.45), s.y + (s.port ? 1.12 : 0.8), 0.25, s.port ? 46 : 36]; },
   hero(s) { const a = 0.5 + s.t * 0.16; return [s.x + Math.cos(a) * 7.2, s.y + 0.8 + s.t * 0.06, Math.sin(a) * 7.2 + 0.6, s.x + 0.2, s.y + 0.35, -0.2, s.port ? 62 : 40]; },
   flyby(s) { return [s.x0 + 13, s.gAt(s.x0 + 13) + 1.0, 4.2, s.x, s.y + 0.4, 0, clamp(62 - Math.abs(s.x - s.x0 - 13) * 1.6, 30, 62)]; },
   air(s) { const a = 1.05 - s.t * 0.62, d = (s.port ? 14 : 8.2) + s.gh * 0.35; return [s.x + Math.cos(a) * d * 0.8, s.y - 1.3 - Math.min(1.2, s.gh * 0.25), Math.sin(a) * d, s.x + 0.7, s.y + 0.3, -0.4, 52]; },
   crash(s) { const a = 1.9 - s.t * 0.4, d = s.port ? 13 : 7.8; return [s.x + Math.cos(a) * d, s.y + 2.2 + s.t * 0.4, Math.max(3, Math.sin(a) * d), s.x, s.y, 0, 44]; },
-  summit(s) { const k = sm(s.t / 9), a = 1.25 + s.t * 0.09, d = (s.port ? 13 : 9) + k * 17; return [s.x - 2 + Math.cos(a) * d * 0.8, s.y + 1.4 + k * 7.5, Math.sin(a) * d, s.x + 1 + k * 3, s.y + 1.2 + k * 1.5, -k * 9, 44]; },
+  summit(s) { const k = sm(s.t / 9), a = 1.25 + s.t * 0.09, d = (s.port ? 9 : 5.5) + k * (s.port ? 22 : 20); return [s.x - 2 * k + Math.cos(a) * d * 0.8, s.y + 1.3 + k * 7.5, Math.sin(a) * d, s.x + k * 4, s.y + (s.port ? 0.5 : 0.35) + k * 1.9, -k * 9, 44]; },
   intro(s) { const k = sm(s.t / 3.1), e = SHOT[s.home](s), a = [s.x + 30, s.gAt(s.x + 30) + 9.5, 17, s.x + 12, s.y + 2.5, -8, 50]; const b = [s.x + 9, s.y + 1.5, 7.5, s.x, s.y + 0.5, 0, 42]; return a.map((v, i) => lerp(lerp(v, b[i], k), lerp(b[i], e[i], k), k)); },
 };
-const REEL = [['quarter', 6.5], ['low', 5], ['crane', 6], ['wheel', 4.5], ['drone', 6.5]], SHOW = [['hero', 6], ['flyby', 3.6], ['quarter', 5], ['drone', 6], ['low', 4.5], ['flyby', 3.6], ['crane', 5.5]];
+const REEL = [['quarter', 6.5], ['low', 5], ['crane', 6], ['wheel', 4.5], ['drone', 6.5]], SHOW = [['hero', 6], ['face', 5], ['flyby', 3.6], ['quarter', 5], ['drone', 6], ['low', 4.5], ['flyby', 3.6], ['crane', 5.5]];
 
 export class Director {
   constructor() { this.tilt = new Tilt(); this.v = SHOT.side({ x: 0, y: 0, sp: 0, gh: 0, L: 0 }); this.from = [...this.v]; this.b = 1; this.bd = 1; this.name = ''; this.t = 0; this.i = 0; this.x0 = 0; this.cx = 0; this.L = 0; this.shake = 0; this.cool = 0; this.sy = 0; this.gate = new T.Vector3(); this.action = true; }
@@ -46,7 +47,7 @@ export class Director {
   /** Pick the shot this moment deserves. Returns how strongly time should slow, 0..1. */
   choose(dt, G, mode) {
     const c = G.car; this.cool -= dt; this.hold = Math.max(0, this.hold - dt);
-    if (G.over === 'summit') { this.cut('summit', 1.4); return 0; } if (G.over === 'crash' || G.over === 'flip') { this.cut('crash', 0.7); return 0; }
+    if (G.over === 'summit') { this.cut('summit', 0.6); return 0; } if (G.over === 'crash' || G.over === 'flip') { this.cut('crash', 0.7); return 0; }
     if (G.demo) { const [n, d] = SHOW[this.i % SHOW.length]; if (!this.name) { this.cut(n, 0); this.x0 = c.x; } else if (this.t > d) { this.i++; this.name = ''; this.x0 = c.x; this.cut(SHOW[this.i % SHOW.length][0], 0); } return 0; }
     if (this.intro > 0) { this.intro -= dt; if (G.started) this.intro = 0; else { this.cut('intro', 0); return 0; } }
     if (this.name === 'air') { if (c.air > 0 && this.t < 1.5) return this.t < 0.85 ? 1 : 0; this.cool = 7; }

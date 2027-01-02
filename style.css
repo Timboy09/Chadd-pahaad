@@ -226,3 +226,5 @@ dialog::backdrop{background:rgba(6,12,15,.74)}
 @media (orientation:portrait) and (min-aspect-ratio:13/20){.stone{width:19rem}.stone b{font-size:6.2rem;padding-top:1.2rem}.res{gap:.5rem}.what{row-gap:.7rem}#oRail{display:none}#dOver footer{padding-top:.9rem}}
 @media (prefers-reduced-motion:reduce){#bars{display:none}.go>.i use,.stone,.start>*,#garage header,#gDrive,#tune,#tray,#brief,.brand{animation:none}.tab::before,#load,#curtain,dialog,#toast,.disc,.go,.alt,.sq,.chip,.ticket{transition:none}#oRows div,#curtain i,#edge.on,.what.win h2,.upc.got .pic{animation:none}#pop div{animation-name:fade}@keyframes fade{0%,to{opacity:0}10%,80%{opacity:1}}}
 @media (max-aspect-ratio:21/10) and (orientation:landscape) and (max-width:860px){.gauge span{width:12.2rem}.ticket img{width:8.5rem}.ticket b{font-size:2.5rem}.ticket{gap:1rem}#tDrive{min-width:18rem}.stone{width:18.5rem}.stone b{font-size:7.8rem}.what{column-gap:1.8rem}#combo{top:calc(var(--st) + 6.4rem)}}
+/* once the run is decided the pedals step aside for him */
+.pads,#speedo{transition:opacity .25s}.done .pads,.done #speedo{opacity:0;pointer-events:none}

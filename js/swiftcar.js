@@ -1,14 +1,15 @@
-// A whole vehicle as one mesh. Wheels, struts, the driver's head and balloons are moved in the vertex stage by a small table of bones.
+// A whole vehicle as one mesh. Wheels, struts, and balloons are moved in the vertex stage by a small table of bones.
 import { T, gfx, Kit, MAT, noiseTex, decalTex } from './gfx.js';
 import { U } from './shade.js';
 import { PARTS, CS, isWheel } from './parts.js';
 import { coat } from './livery.js';
-import { CarView, partKit, makeDriver, makeRider, RIDER, strut, swing, lean, flameGeo, flameMat, balloonGeo } from './carview.js';
+import { Crew } from './man.js';
+import { CarView, partKit, strut, swing, flameGeo, flameMat, balloonGeo } from './carview.js';
 const { attribute, uniform, uniformArray, positionGeometry, normalGeometry, modelWorldMatrix, cameraPosition, vec2, vec3, vec4, float, int, mix, smoothstep, texture, uv, varying, max } = T.TSL;
 
 // shine, metal, paint, kind of dirt (0 body, 1 wheel)
 const SURF = { paint: [1, 0, 1, 0], gloss: [0.75, 0, 0, 0], metal: [0.55, 0.8, 0, 0], matte: [0.12, 0, 0, 0], alloy: [0.85, 0.85, 0, 1], tyre: [0.1, 0, 0, 1], glow: [0, 0, 0, 0], flat: [0.1, 0, 0, 0] };
-const WH = 12, HEAD = 1 + WH * 2, BAL = HEAD + 1, TOR = BAL + 2, NB = TOR + 1; // the last bone has no size: whatever hangs on it disappears
+const WH = 12, BAL = 1 + WH * 2, NB = BAL + 2; // the last bone has no size: whatever hangs on it disappears
 export const studio = { on: uniform(0) }; // garage light boxes in the paint
 
 /** Collects pieces into one set of buffers. */
@@ -41,17 +42,16 @@ export class SwiftCar {
     // headlight beam: a fan of light that fades in with the evening
     { const g = new T.ConeGeometry(1, 1, 18, 1, true); g.translate(0, -0.5, 0); g.rotateZ(Math.PI / 2); const bm = new T.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); bm.fog = false; const t = positionGeometry.x, n = varying(modelWorldMatrix.mul(vec4(0, normalGeometry.y, normalGeometry.z, 0)).xyz).normalize(), v = varying(cameraPosition.sub(modelWorldMatrix.mul(vec4(positionGeometry, 1)).xyz)).normalize(), f = varying(t); bm.colorNode = vec3(1, 0.86, 0.58); bm.opacityNode = f.oneMinus().pow(2).mul(n.dot(v).abs().pow(1.5)).mul(smoothstep(0.1, 0.9, U.dusk)).mul(0.6); this.beam = new T.Mesh(g, bm); this.beam.scale.set(9.5, 1.5, 1.9); this.beam.rotation.z = -0.07; this.beam.frustumCulled = false; this.beam.renderOrder = 39; this.beam.visible = false; this.body.add(this.beam); }
     const sm = new T.MeshBasicNodeMaterial({ color: 0x000000, side: T.DoubleSide, depthTest: false, depthWrite: false }); sm.fog = false; sm.raw = true; sm.positionNode = bone(positionGeometry).p; this.shadow = new T.Mesh(this.mesh.geometry, sm); this.shadow.frustumCulled = false; this.shadow.matrixAutoUpdate = this.shadow.matrixWorldAutoUpdate = false;
-    // the driver, split into body and head
-    this.rid = makeRider(driverCol); this.ln = 0; const d = makeDriver(driverCol), key = k => Object.keys(SURF).find(n => MAT[n] === k) || 'matte'; d.updateMatrixWorld(true); this.drv = []; d.traverse(o => { if (o.isMesh) { const head = o.parent === d.userData.head; this.drv.push([key(o.material), o.geometry, head, head ? null : o.matrixWorld]); } });
+    this.crew = new Crew({ swift: true, hero: driverCol == null, dirt: this.dirt, mud: this.mud, coat: driverCol }); this.body.add(this.crew.root);
   }
   build(parts, live) {
-    const H = new Heap(), A = [], Gl = [], m = new T.Matrix4(); this.wheels = []; this.balloons = []; for (const f of this.flames) f.removeFromParent(); this.flames = []; this.hp = this.rp = null; this.lamp = null; this.span.clear(); const kit = (k, bone, mx) => { for (const b in k.b) for (const g of k.b[b]) { if (b === 'glass') { const q = g.clone(); if (mx) q.applyMatrix4(mx); Gl.push(q); } else if (b === 'art' || b === 'decal') { if (b === 'art' && !MAT.art.visible) continue; const q = g.clone(); if (mx) q.applyMatrix4(mx); A.push(q); } else H.put(b, g, bone, mx); } };
+    const H = new Heap(), A = [], Gl = [], m = new T.Matrix4(); this.wheels = []; this.balloons = []; for (const f of this.flames) f.removeFromParent(); this.flames = []; this.crew.clear(); this.lamp = null; this.span.clear(); const kit = (k, bone, mx) => { for (const b in k.b) for (const g of k.b[b]) { if (b === 'glass') { const q = g.clone(); if (mx) q.applyMatrix4(mx); Gl.push(q); } else if (b === 'art' || b === 'decal') { if (b === 'art' && !MAT.art.visible) continue; const q = g.clone(); if (mx) q.applyMatrix4(mx); A.push(q); } else H.put(b, g, bone, mx); } };
     for (const p of parts) {
       if (live && !p.alive) continue; const d = PARTS[p.id], x = p.c * CS, y = p.r * CS, n0 = H.n; this.span.set(p, [n0, 0]);
       if (isWheel(p.id)) { const i = this.wheels.length; if (i >= WH) continue; kit(partKit(p.id), 1 + i); const st = strut(p, parts, x + CS / 2, y - 0.2); kit(st.k, 1 + WH + i); this.wheels.push({ p, x: x + CS / 2, y: y - 0.2, st }); const bk = {}; if (!st.piv && p.id !== 'w_bike') CarView.prototype.flare.call(this, bk, d, x + CS / 2, y - 0.2, p.id); for (const b in bk) for (const g of bk[b]) H.put(b, g); this.bone(1 + i, x + CS / 2, y - 0.2, 0); this.bone(1 + WH + i, x + CS / 2, y - 0.2, 0); this.span.get(p)[1] = H.n; continue; }
       if (live && (p.id === 'e_petrol' || p.id === 'e_diesel' || p.id === 'nose' || p.id === 'cab_bike')) { const bike = p.id === 'cab_bike', q = bike ? 1.63 : d.w * CS, y1 = bike ? y + 0.44 : y; if (!this.lamp || x + q > this.lamp[1]) { this.lamp = [p, x + q, y1 + 0.22]; this.beam.position.set(x + q, y1 + 0.22, 0); } }
       kit(partKit(p.id), 0, m.makeTranslation(x, y, 0).clone());
-      if (p.id === 'cab_bike') { const a = m.makeTranslation(x, y, 0).clone(); for (const [k, bone, mx] of [[this.rid.legs, 0, a], [this.rid.body, TOR, null], [this.rid.head, HEAD, null]]) kit(k, bone, mx); this.rp = [x + RIDER.piv[0], y + RIDER.piv[1]]; this.ride(0, 0); } else if (d.cat === 'cab') { const s = p.id === 'cab_jeep' ? 1 : 0.86, hx = x + (p.id === 'cab_truck' ? 0.36 : 0.34), hy = y + 0.22, mm = new T.Matrix4().makeScale(s, s, s).setPosition(hx, hy, -0.28), mh = new T.Matrix4().makeScale(s, s, s).setPosition(0, 0, -0.28); for (const [k, g, head, mw] of this.drv) H.put(k, g, head ? HEAD : 0, head ? mh : mm.clone().multiply(mw)); this.hp = [hx, hy, s]; this.bone(HEAD, hx, hy + 0.44 * s, 0); }
+      if (d.cat === 'cab') this.crew.sit(p, x, y);
       if (p.id === 'rocket' || p.id === 'e_turbine') for (const z of p.id === 'rocket' ? [-0.28, 0.28] : [0]) { const f = new T.Mesh(flameGeo, flameMat); f.position.set(x - 0.05, y + 0.25, z); f.visible = false; f.userData.turbine = p.id === 'e_turbine'; f.userData.p = live ? p : null; this.body.add(f); this.flames.push(f); }
       if (p.id === 'balloon' && this.balloons.length < 2) { const i = BAL + this.balloons.length, b = { rotation: { z: 0 }, i, x: x + 0.25, y: y + 0.35 }; H.put('gloss', balloonGeo, i, new T.Matrix4().makeTranslation(0, 2.35, 0)); const k = new Kit(); for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.tube('matte', 0xd9c08a, [a * 0.18, 0, c * 0.24], [a * 0.42, 1.35, c * 0.42], 0.012, 4); kit(k, i); this.balloons.push(b); this.bone(i, b.x, b.y, 0); } this.span.get(p)[1] = H.n;
     }
@@ -67,8 +67,6 @@ export class SwiftCar {
   /** Show a part as whole (0), scorched (1) or gone (2) by touching only its own few hundred vertices. Nothing is rebuilt while driving. */
   mark(p, how) { const s = this.span.get(p), at = this.mesh.geometry.attributes.bn; if (!s || !at) return; const a = at.array, o = this.orig; for (let i = s[0]; i < s[1]; i++) { a[i * 2] = how === 2 ? NB : o[i * 2]; a[i * 2 + 1] = o[i * 2 + 1] * (how === 1 ? 0.5 : 1); } at.addUpdateRange(s[0] * 2, (s[1] - s[0]) * 2); at.needsUpdate = true; }
   flare(...a) { return CarView.prototype.flare.apply(this, a); }
-  /** Rider: upper body about the grips, head about the neck. */
-  ride(a, h) { const [x, y] = this.rp, [nx, ny] = RIDER.neck, c = Math.cos(a), s = Math.sin(a); this.bone(TOR, x, y, a); this.bone(HEAD, x + nx * c - ny * s, y + nx * s + ny * c, h); }
   bone(i, x, y, a) { this.bones[i].set(x, y, Math.cos(a), Math.sin(a)); }
   sync(car, dt, z = 0) {
     this.root.position.set(car.X, car.Y, z); this.root.rotation.z = car.A; this.body.position.set(-car.cx, -car.cy, 0);
@@ -77,8 +75,7 @@ export class SwiftCar {
     this.beam.visible = !!this.lamp && this.lamp[0].alive !== false && U.dusk.value > 0.1 && !car.dead;
     for (const b of this.balloons) { b.rotation.z += (-car.A - car.vx * 0.018 - b.rotation.z) * Math.min(1, 6 * dt); this.bone(b.i, b.x, b.y, b.rotation.z); }
     const ay = (car.vy - (this.pv || 0)) / Math.max(dt, 0.004); this.pv = car.vy; this.bv += (-this.bob * 160 - this.bv * 9 - Math.max(-60, Math.min(60, ay)) * 0.35) * dt; this.bob = Math.max(-0.07, Math.min(0.09, this.bob + this.bv * dt));
-    if (this.rp) { this.ln = lean(car, this.ln, dt); this.ride(this.ln + this.bob * 0.9, -this.bob * 2 + (car.dead ? -0.5 : Math.max(-0.35, Math.min(0.35, -car.a * 0.3)))); }
-    if (this.hp) this.bone(HEAD, this.hp[0], this.hp[1] + (0.44 + this.bob) * this.hp[2], -this.bob * 3 + (car.dead ? -0.6 : Math.max(-0.4, Math.min(0.4, -car.a * 0.35))));
+    this.crew.update(dt, { car, ...this.mood });
   }
   /** One loose part: debris, or the piece under your finger in the garage. Shares the vehicle's material. */
   part(id) { const H = new Heap(), k = partKit(id); for (const b in k.b) if (SURF[b]) for (const g of k.b[b]) H.put(b, g); if (id === 'balloon') H.put('gloss', balloonGeo, 0, new T.Matrix4().makeScale(0.6, 0.6, 0.6).setPosition(0.25, 1.35, 0)); const o = new T.Group(), q = new T.Mesh(H.geo(), this.mat); q.frustumCulled = false; o.add(q); return o; }
