@@ -14,6 +14,9 @@ export function finish(c) {
   x = mix(vec3(l, l, l), x, GRADE.sat).mul(mix(GRADE.cool, GRADE.hot, l)); const q = screenUV.sub(0.5); x = x.mul(smoothstep(0.12, 0.62, q.dot(q)).mul(GRADE.vig).oneMinus()).max(0);
   return x.pow(1 / 2.2).add(fract(sin(screenCoordinate.x.mul(12.9898).add(screenCoordinate.y.mul(78.233))).mul(43758.5)).sub(0.5).div(255));
 }
+/** finish() for one colour, in script: what the picture is wiped to before it is drawn. On phones the smoothed edge of an object is half object,
+    half wipe colour, so wiping to black drew a black outline around everything on the skyline. Wiped to the haze behind it, the same edge is soft. */
+export function wipe(c, e) { const x = [c.r, c.g, c.b].map(v => { v *= GRADE.exp.value; return Math.min(1, Math.max(0, v * (v * 2.51 + 0.03) / (v * (v * 2.43 + 0.59) + 0.14))) ** (1 / 2.2); }); gfx.renderer.setClearColor((wipe.c ||= new T.Color()).setRGB(x[0], x[1], x[2], T.LinearSRGBColorSpace), 1); }
 /** Undo finish() for a picture that was rendered with it, such as a reflection. */
 export function unfinish(c) { const y = c.max(0).pow(2.2).clamp(0, 0.97), A = y.mul(-2.43).add(2.51), B = y.mul(-0.59).add(0.03); return B.mul(B).add(A.mul(y).mul(0.56)).sqrt().sub(B).div(A.mul(2)).div(GRADE.exp); }
 /* Phones: every material finishes its own pixels, so the frame goes straight to the screen with hardware anti-aliasing.
@@ -37,7 +40,7 @@ export function restartInGL() { if (wantsGL()) return false; window.name = 'cp-w
 
 export function resize(w, h) {
   const cap = gfx.quality === 'high' ? 2 : gfx.quality === 'medium' ? 1.5 : 1;
-  gfx.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cap) * gfx.scale); gfx.renderer.setSize(w, h, false);
+  gfx.renderer.setPixelRatio(Math.min(Math.min(devicePixelRatio || 1, cap) * gfx.scale, devicePixelRatio || 1)); gfx.renderer.setSize(w, h, false);
   gfx.camera.aspect = w / h; gfx.camera.updateProjectionMatrix();
 }
 

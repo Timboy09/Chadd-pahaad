@@ -2,7 +2,7 @@
 // Needs `npm start`-style static server; set URL to override http://localhost:8123/
 const { chromium } = require('playwright'); const [, , out, json = '{}'] = process.argv; const o = { w: 1024, h: 520, stage: 'meadow', camera: 'side', t: 5, q: 'medium', design: '', lv: 4, screen: 'drive', gl: 0, touch: 0, js: '', ...JSON.parse(json) };
 (async () => {
-  const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'] }); const p = await b.newPage({ viewport: { width: o.w, height: o.h }, hasTouch: !!o.touch });
+  const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'] }); const p = await b.newPage({ viewport: { width: o.w, height: o.h }, deviceScaleFactor: o.dpr || 1, hasTouch: !!o.touch });
   let bad = 0; p.on('console', m => { if (/error|warn/.test(m.type()) && !/GPU stall/.test(m.text())) { bad++; console.log(out, m.type(), m.text().slice(0, 700)); } }); p.on('pageerror', e => { bad++; console.log(out, 'ERR', e.message, (e.stack || '').slice(0, 400)); });
   await p.addInitScript(q => localStorage.setItem('chadd-pahaad-1', JSON.stringify(q)), { coins: o.coins ?? 5200, opt: { quality: o.q, camera: o.camera }, stage: o.stage, up: { engine: o.lv, grip: o.lv, susp: o.lv, fuel: o.lv, armour: o.lv }, runs: 9, ...(o.save || {}) });
   await p.goto((process.env.URL || 'http://localhost:8123/') + (o.gl ? '?webgl' : '')); await p.waitForFunction(() => document.body.dataset.screen === 'title', null, { timeout: 60000 });

@@ -22,7 +22,7 @@ export class Tilt {
 /* Every shot returns where the camera sits, what it looks at, and its lens. s.t = seconds into the shot. */
 const SHOT = {
   side(s) { const z = (s.port ? 27 : 11.4) * (s.zm || 1) + s.sp * 0.17 + s.gh * 0.75, x = s.x + (s.port ? 1.1 + s.L * 0.3 : 2.7 + s.L); return [x, s.y + 1.9 + z * 0.035 - s.gh * 0.2, z, x + 0.25, s.y + (s.port ? 0.2 : 1.2) - s.gh * 0.32, 0, 42]; },
-  chase(s) { const sl = s.sl * 0.5, x = s.x - (s.port ? 9 : 6.7) - s.sp * 0.06 - s.gh * 0.3; return [x, s.y + 2.7 - sl * 5, 3.7, s.x + 6, s.y + 0.5 + sl * 5, -0.8, 50]; },
+  chase(s) { const sl = s.sl * 0.5, x = s.x - (s.port ? 11.5 * (s.zm || 1) : 6.7) - s.sp * 0.06 - s.gh * 0.3; return [x, s.y + (s.port ? 3.5 : 2.7) - sl * 5, s.port ? 4.4 : 3.7, s.x + 6, s.y + (s.port ? -0.3 : 0.5) + sl * 5, s.port ? -2 : -0.8, 50]; },
   // director's shots: all of them keep the road ahead in frame
   quarter(s) { const z = (s.port ? 17 : 7.6) + s.gh * 0.6; return [s.x - 5.4 + Math.sin(s.t * 0.3) * 1.2, s.y + 1.5 + s.gh * 0.2, z, s.x + (s.port ? 0.8 : 2.2) + s.L * 0.5, s.y + 0.75, -0.5, 46]; },
   wheel(s) { return [s.x - 3.6 - s.sp * 0.04, s.y - 0.15 + s.gh * 0.1, 2.9, s.x + 5, s.y + 0.75 + s.sl * 2, -0.5, 58]; },
